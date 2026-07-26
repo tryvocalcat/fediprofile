@@ -8,6 +8,7 @@
 @inject DomainScopedDb DomainDb
 @inject IConfiguration Configuration
 @inject DomainConfigurationResolver DomainConfigurationResolver
+@inject JoinMastonService JoinMastodonService
 
 <section class="login-shell">
     <div class="login-card">
@@ -20,7 +21,12 @@
         }
 
         <label class="field-label" for="mastodonServer">Mastodon server</label>
-        <input id="mastodonServer" class="input" placeholder="mastodon.social" @bind="server" />
+        <input id="mastodonServer" list="mastodonServerSuggestions" class="input" placeholder="mastodon.social" @bind="server" />
+        <datalist id="mastodonServerSuggestions">
+            @foreach (var mastodonServer in mastodonServers) {
+                <option value="@mastodonServer.Domain"></option>
+            }
+        </datalist>
 
         <button class="button button-primary" @onclick="StartRegistration" disabled="@(!_registrationAllowed || string.IsNullOrWhiteSpace(server))">
             Continue
@@ -38,9 +44,11 @@
     private string? _registrationMessage;
 
     private string? _joinMastodonUrl;
+    private List<JoinMastonService.MastodonServer> mastodonServers = [];
 
     protected override async Task OnInitializedAsync()
     {
+        var mastodonServersTask = JoinMastodonService.FetchMastodonInstances();
         _joinMastodonUrl = await DomainDb.GetJoinMastodonUrlAsync();
         var uri = new Uri(NavigationManager.Uri);
         var qs = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
@@ -50,6 +58,7 @@
         var singleUserInstance = registrationSettings.SingleUserInstance;
         var registrationOpenConfigured = registrationSettings.RegistrationOpen;
         _registrationAllowed = await DomainDb.CanAcceptRegistrationsAsync(singleUserInstance, registrationOpenConfigured);
+        mastodonServers = await mastodonServersTask;
         if (!_registrationAllowed)
         {
             _registrationMessage = singleUserInstance

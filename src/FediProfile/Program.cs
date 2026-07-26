@@ -56,6 +56,7 @@ builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<AnnounceService>();
 builder.Services.AddSingleton<ProfileHtmlService>();
 builder.Services.AddSingleton<LandingPageService>();
+builder.Services.AddScoped<JoinMastonService>();
 
 // Register job processing services
 builder.Services.AddScoped<JobProcessor>();

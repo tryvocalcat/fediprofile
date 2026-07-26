@@ -8,6 +8,7 @@
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IConfiguration Configuration
+@inject JoinMastonService JoinMastodonService
 
 @if (_checking)
 {
@@ -68,7 +69,12 @@
             {
                 <div class="login-server-picker">
                     <label class="field-label" for="mastodonServer">Your Mastodon server</label>
-                    <input id="mastodonServer" class="input" placeholder="mastodon.social" @bind="server" @bind:event="oninput" @ref="_serverInput" @onkeydown="OnServerKeyDown" />
+                    <input id="mastodonServer" list="mastodonServerSuggestions" class="input" placeholder="mastodon.social" @bind="server" @bind:event="oninput" @ref="_serverInput" @onkeydown="OnServerKeyDown" />
+                    <datalist id="mastodonServerSuggestions">
+                        @foreach (var mastodonServer in mastodonServers) {
+                            <option value="@mastodonServer.Domain"></option>
+                        }
+                    </datalist>
                     <p class="muted small">Enter your server domain, then continue to authorize.</p>
                     <div class="login-server-actions">
                         <button class="button button-primary" @onclick="StartLogin" disabled="@string.IsNullOrWhiteSpace(server)">Continue</button>
@@ -100,8 +106,10 @@
     private bool _focusServerInput;
     private ElementReference _serverInput;
 
+    private List<JoinMastonService.MastodonServer> mastodonServers = [];
     protected override async Task OnInitializedAsync()
     {
+        var mastodonServersTask = JoinMastodonService.FetchMastodonInstances();
         _joinMastodonUrl = await DomainDb.GetJoinMastodonUrlAsync();
         _defaultMastodonServer = await DomainDb.GetDefaultMastodonServerAsync();
         _defaultMastodonLabel = await DomainDb.GetDefaultMastodonLabelAsync();
@@ -116,6 +124,7 @@
         _refParam = qs.ContainsKey("ref") ? qs["ref"].ToString() : null;
 
         var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        mastodonServers = await mastodonServersTask;
         if (state.User.Identity?.IsAuthenticated == true)
         {
             var dest = "/login/check";
