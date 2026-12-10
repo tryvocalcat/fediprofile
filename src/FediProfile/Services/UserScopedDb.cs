@@ -447,6 +447,7 @@ public class UserScopedDb : LocalDbService
                 try { createCmd.ExecuteNonQuery(); } catch { }
             }
 
+<<<<<<< Updated upstream
             // RecentPosts column migration
             var recentPostColumns = GetTableColumns(connection, "RecentPosts");
             if (recentPostColumns.Count > 0 && !recentPostColumns.Contains("MediaUrls"))
@@ -454,6 +455,21 @@ public class UserScopedDb : LocalDbService
                 using var alterCommand = connection.CreateCommand();
                 alterCommand.CommandText = "ALTER TABLE RecentPosts ADD COLUMN MediaUrls TEXT;";
                 try { alterCommand.ExecuteNonQuery(); } catch { }
+=======
+            using (var githubCmd = connection.CreateCommand())
+            {
+                githubCmd.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS GitHubNotes (
+                        Id TEXT PRIMARY KEY, LinkId INTEGER NOT NULL, SourceId TEXT NOT NULL UNIQUE,
+                        Username TEXT NOT NULL, SourceUrl TEXT NOT NULL, Title TEXT NOT NULL,
+                        PublishedUtc TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS GitHubDeliveries (
+                        NoteId TEXT NOT NULL, Inbox TEXT NOT NULL, Attempts INTEGER NOT NULL DEFAULT 0,
+                        NextUtc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (NoteId, Inbox)
+                    );";
+                githubCmd.ExecuteNonQuery();
+>>>>>>> Stashed changes
             }
 
             connection.Close();
@@ -568,7 +584,9 @@ public class UserScopedDb : LocalDbService
         using var connection = GetConnection();
         await connection.OpenAsync();
 
+        using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = @"
             UPDATE Links SET
                 Name = @Name,
@@ -597,6 +615,15 @@ public class UserScopedDb : LocalDbService
         command.Parameters.AddWithValue("@SortOrder", sortOrder ?? -1);
 
         await command.ExecuteNonQueryAsync();
+        if (!autoBoost)
+        {
+            using var cancel = connection.CreateCommand();
+            cancel.Transaction = transaction;
+            cancel.CommandText = "DELETE FROM GitHubDeliveries WHERE NoteId IN (SELECT Id FROM GitHubNotes WHERE LinkId=@Id);";
+            cancel.Parameters.AddWithValue("@Id", id);
+            await cancel.ExecuteNonQueryAsync();
+        }
+        transaction.Commit();
     }
 
     public async Task DeleteLinkAsync(int id)
@@ -605,7 +632,8 @@ public class UserScopedDb : LocalDbService
         await connection.OpenAsync();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM Links WHERE Id = @Id";
+        command.CommandText = @"DELETE FROM GitHubDeliveries WHERE NoteId IN (SELECT Id FROM GitHubNotes WHERE LinkId=@Id);
+                                DELETE FROM Links WHERE Id = @Id;";
         command.Parameters.AddWithValue("@Id", id);
 
         await command.ExecuteNonQueryAsync();

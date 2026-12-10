@@ -216,6 +216,13 @@ public class JobProcessor
 
             await jobQueue.AddJobLogAsync(job.Id, $"Processing Create from actor: {inboxMsg.Actor}");
 
+            if (await GitHubActivityService.IsReplyToLocalGitHubNoteAsync(inboxMsg, domain, fullDomain, _factory))
+            {
+                await jobQueue.AddJobLogAsync(job.Id, "Ignoring reply to a GitHub activity note.");
+                await jobQueue.CompleteJobAsync(job.Id);
+                return;
+            }
+
             await ProcessAnnouncements(inboxMsg, job, domain, fullDomain, jobQueue);
             await ProcessBadges(inboxMsg, job, domain, fullDomain, jobQueue);
 
@@ -331,6 +338,9 @@ public class JobProcessor
             try
             {
                 var userDb = _factory.GetInstance(domain, userSlug);
+                var actorId = $"{scheme}://{fullDomain}/{userSlug}";
+                if (GitHubActivityService.IsReplyToGitHubNote(inboxMsg, actorId))
+                    continue;
 
                 // If the user has SkipReplies enabled and this is a reply, skip announcing
                 if (isReply)
@@ -344,7 +354,6 @@ public class JobProcessor
                     }
                 }
 
-                var actorId = $"{scheme}://{fullDomain}/{userSlug}";
                 await announceService.SendAnnounceAsync(inboxMsg, userDb, actorId, jobQueue, job.Id);
                 await jobQueue.AddJobLogAsync(job.Id, $"Announced to user {userSlug}");
 

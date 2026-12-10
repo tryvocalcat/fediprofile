@@ -233,7 +233,7 @@
                                         </div>
 
                                         <!-- Toggles -->
-                                        @if (link.IsActivityPub)
+                                        @if (link.IsActivityPub || GitHubActivityService.TryGetUsername(link.Url, out _))
                                         {
                                             <label class="pe-toggle" title="@(link.AutoBoost ? "AutoBoost ON" : "AutoBoost OFF")">
                                                 <input type="checkbox" checked="@link.AutoBoost" @onchange="() => ToggleAutoBoost(link)" />
@@ -1733,6 +1733,26 @@
                 ? link.CustomCategory?.Trim()
                 : link.Category;
 
+            var storedLink = (await _currentUserDb.GetLinksAsync()).FirstOrDefault(existing => existing.Id == link.Id);
+            if (storedLink is { AutoBoost: true } &&
+                !GitHubActivityService.TryGetUsername(storedLink.Url, out _) &&
+                GitHubActivityService.TryGetUsername(link.Url, out _))
+            {
+                _linkMessage = "Disable AutoBoost for the current account before changing this link to GitHub.";
+                _linkIsError = true;
+                return;
+            }
+            var githubAccountChanged = storedLink != null && storedLink.AutoBoost &&
+                GitHubActivityService.TryGetUsername(storedLink.Url, out var oldGitHubUser) &&
+                (!GitHubActivityService.TryGetUsername(link.Url, out var newGitHubUser) ||
+                 !string.Equals(oldGitHubUser, newGitHubUser, StringComparison.OrdinalIgnoreCase));
+            if (githubAccountChanged)
+            {
+                link.AutoBoost = false;
+                link.IsActivityPub = false;
+                link.ActorAPUri = null;
+            }
+
             await _currentUserDb.UpdateLinkAsync(
                 link.Id,
                 link.Name,
@@ -1755,7 +1775,9 @@
             link.IsEditing = false;
             link.IconGridOpen = false;
             await RegenerateStaticProfileAsync();
-            _linkMessage = "Link saved!";
+            _linkMessage = githubAccountChanged
+                ? "Link saved. GitHub activity publishing was disabled; enable AutoBoost for the new account if you want to share it."
+                : "Link saved!";
             RebuildAvailableCategories();
         }
         catch (Exception ex)
@@ -1894,7 +1916,8 @@
 
         var newValue = !link.AutoBoost;
 
-        if (newValue)
+        var isGitHub = GitHubActivityService.TryGetUsername(link.Url, out _);
+        if (newValue && !isGitHub)
         {
             // Turning ON → follow the actor
             try
@@ -1946,7 +1969,7 @@
                 return;
             }
         }
-        else
+        else if (!newValue && !isGitHub)
         {
             // Turning OFF → unfollow the actor
             try
@@ -1983,6 +2006,7 @@
 
         // Update in-memory and persist to DB
         link.AutoBoost = newValue;
+        var saved = false;
         try
         {
             var effectiveCategory = link.Category == "__custom__"
@@ -1997,11 +2021,16 @@
                 link.IsActivityPub,
                 link.ActorAPUri);
 
+            saved = true;
             await RegenerateStaticProfileAsync();
-            _linkMessage = newValue ? "AutoBoost enabled – follow request sent." : "AutoBoost disabled – unfollowed.";
+            _linkMessage = isGitHub
+                ? (newValue ? "GitHub activity publishing enabled." : "GitHub activity publishing disabled.")
+                : (newValue ? "AutoBoost enabled – follow request sent." : "AutoBoost disabled – unfollowed.");
         }
         catch (Exception ex)
         {
+            if (!saved)
+                link.AutoBoost = !newValue;
             _linkMessage = $"Error updating link: {ex.Message}";
             _linkIsError = true;
         }
@@ -2212,7 +2241,59 @@
                 ? _customCategory?.Trim()
                 : _newLinkCategory;
 
+<<<<<<< Updated upstream
             var (resolvedPublicUrl, isActivityPub, actorAPUri) = await ResolveActivityPubLinkAsync(_newLinkUrl.Trim());
+=======
+            // Probe the URL for ActivityPub actor
+            bool isActivityPub = false;
+            string? actorAPUri = null;
+            try
+            {
+                var (pubKey, privKey) = await _currentUserDb.GetActorKeysAsync();
+                if (!string.IsNullOrEmpty(privKey) && !GitHubActivityService.TryGetUsername(_newLinkUrl, out _))
+                {
+                    var domain = DomainDb.GetDomain() ?? "localhost";
+                    var httpContext = HttpContextAccessor.HttpContext;
+                    var scheme = httpContext?.Request.Scheme ?? "https";
+                    var fullDomain = httpContext?.Request.Host.ToString() ?? domain;
+                    var actorId = $"{scheme}://{fullDomain}/{_currentUserSlug}";
+                    var keyId = $"{actorId}#main-key";
+
+                    var actorHelper = new FediProfile.Core.ActorHelper(privKey, keyId, Logger);
+                    var remoteActor = await actorHelper.FetchActorInformationAsync(_newLinkUrl.Trim());
+
+                    if (remoteActor?.Inbox != null)
+                    {
+                        isActivityPub = true;
+                        actorAPUri = remoteActor.Id;
+/*
+I don't know if this is the best UX
+                        // Auto-populate name and description from actor if not already provided
+                        if (string.IsNullOrWhiteSpace(_newLinkDescription))
+                        {
+                            var rawDesc = remoteActor.Summary ?? remoteActor.Name;
+                            if (!string.IsNullOrEmpty(rawDesc))
+                            {
+                                // Strip HTML tags and decode entities
+                                rawDesc = System.Text.RegularExpressions.Regex.Replace(rawDesc, "<[^>]+>", "");
+                                rawDesc = System.Net.WebUtility.HtmlDecode(rawDesc).Trim();
+                            }
+                            _newLinkDescription = rawDesc;
+                        }
+
+                        if (string.IsNullOrWhiteSpace(_newLinkName) || _newLinkName.Trim() == _newLinkUrl.Trim())
+                        {
+                            _newLinkName = remoteActor.Name ?? remoteActor.PreferredUsername ?? _newLinkName;
+                        }*/
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogInformation("ActivityPub probe failed for {Url}: {Message}", _newLinkUrl, ex.Message);
+                // Not an AP actor — that's fine, continue adding as a normal link
+            }
+>>>>>>> Stashed changes
 
             await _currentUserDb.UpsertLinkAsync(
                 _newLinkName!.Trim(), 

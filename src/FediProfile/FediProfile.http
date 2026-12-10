@@ -1,0 +1,15 @@
+@baseUrl = http://localhost:5099
+@user = alice
+@noteId = 0000000000000000000000000000000000000000000000000000000000000000
+
+### ActivityPub outbox
+GET {{baseUrl}}/{{user}}/outbox
+Accept: application/activity+json
+
+### Dereference the Create activity
+GET {{baseUrl}}/{{user}}/github/{{noteId}}/activity
+Accept: application/activity+json
+
+### Dereference a GitHub activity note (replace noteId with an ID from the outbox)
+GET {{baseUrl}}/{{user}}/github/{{noteId}}
+Accept: application/activity+json

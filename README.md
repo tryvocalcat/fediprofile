@@ -11,12 +11,13 @@ It's designed for two audiences:
 
 **Newcomers** — A clean, fast link-in-bio with no trackers, no ads, and no account lock-in. It also serves as a gateway into the Fediverse: your profile link is an ActivityPub actor, encouraging exploration of open platforms.
 
-**Fediverse power users** — If you juggle multiple accounts (Mastodon, Pixelfed, Loops, a federated blog…), FediProfile gives you a single persona to share. It doesn't post on its own, but it automatically boosts content from your other accounts and has its own ActivityPub inbox — including the ability to receive and display verifiable badges issued through [BadgeFed](https://badgefed.org).
+**Fediverse power users** — If you juggle multiple accounts (Mastodon, Pixelfed, Loops, a federated blog…), FediProfile gives you a single persona to share. It can automatically boost content from your other accounts or publish public GitHub activity, and has its own ActivityPub inbox — including the ability to receive and display verifiable badges issued through [BadgeFed](https://badgefed.org).
 
 ## Features
 
 - **Unlimited Links** — Add as many links as you want, organize them your way.
 - **ActivityPub Native** — Your profile is discoverable and followable from any Fediverse instance.
+- **GitHub activity** — Enable AutoBoost on a GitHub account profile link to publish its public Atom feed as Notes from your FediProfile actor. The initial import includes activity from seven days before the link was added; subsequent activity is imported periodically. GitHub controls which events appear in its feed, and private activity is not imported. Notes link back to GitHub. Replies in the Fediverse are not monitored; use GitHub for discussion.
 - **Badge Collection** — Receive and showcase verifiable badges from issuers across the Fediverse via [BadgeFed](https://badgefed.org).
 - **Login with Mastodon** — No new password required. Authenticate with your existing Mastodon account from any instance.
 - **Auto-Boost & Relay** — Consolidate your Fediverse presence by automatically boosting posts from your other accounts.

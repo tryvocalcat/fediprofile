@@ -72,8 +72,11 @@ public class InboxController : ControllerBase
             }
             else if (inboxMsg.IsCreate())
             {
-                var domainDb = new DomainScopedDb(domain);
-                await _announceService.HandleCreateActivityAsync(inboxMsg, db, actorId, domainDb);
+                if (!GitHubActivityService.IsReplyToGitHubNote(inboxMsg, actorId))
+                {
+                    var domainDb = new DomainScopedDb(domain);
+                    await _announceService.HandleCreateActivityAsync(inboxMsg, db, actorId, domainDb);
+                }
             }
             else if (inboxMsg.IsAnnounce())
             {

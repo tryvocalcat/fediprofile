@@ -24,6 +24,11 @@ builder.Services.AddLogging(logging =>
 });
 
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("github-feed", client =>
+{
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("FediProfile/1.0");
+    client.Timeout = TimeSpan.FromSeconds(30);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddServerSideBlazor();
@@ -55,8 +60,13 @@ builder.Services.AddSingleton<ActorService>();
 builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<AnnounceService>();
 builder.Services.AddSingleton<ProfileHtmlService>();
+<<<<<<< Updated upstream
 builder.Services.AddSingleton<LandingPageService>();
 builder.Services.AddScoped<JoinMastonService>();
+=======
+builder.Services.AddSingleton<IGitHubActivitySender, SignedGitHubActivitySender>();
+builder.Services.AddSingleton<GitHubActivityService>();
+>>>>>>> Stashed changes
 
 // Register job processing services
 builder.Services.AddScoped<JobProcessor>();
@@ -70,6 +80,12 @@ var normalisedUrl = listenUrl.Replace("://+", "://localhost").Replace("://*", ":
 var fallbackDomain = Uri.TryCreate(normalisedUrl, UriKind.Absolute, out var listenUri) && listenUri.Port is not (80 or 443)
     ? $"localhost:{listenUri.Port}"
     : "localhost";
+builder.Services.AddHostedService(provider => new GitHubActivityWorker(
+    provider.GetRequiredService<IConfiguration>(),
+    provider.GetRequiredService<LocalDbFactory>(),
+    provider.GetRequiredService<GitHubActivityService>(),
+    provider.GetRequiredService<ILogger<GitHubActivityWorker>>(),
+    fallbackDomain));
 
 // Add Mastodon registration service
 builder.Services.AddScoped<MastodonRegistrationService>(provider =>
@@ -715,7 +731,7 @@ app.MapGet("/{userSlug}/following", async (HttpRequest request, UserScopedDb db)
 });
 
 // ActivityPub outbox: /{user}/outbox
-app.MapGet("/{userSlug}/outbox", async (HttpRequest request) =>
+app.MapGet("/{userSlug}/outbox", async (HttpRequest request, string userSlug, int? page, LocalDbFactory factory) =>
 {
     var accept = request.Headers.Accept.ToString();
 
@@ -723,17 +739,28 @@ app.MapGet("/{userSlug}/outbox", async (HttpRequest request) =>
     {
         return Results.BadRequest("This endpoint only supports ActivityPub requests");
     }
+    if (page is < 1)
+        return Results.BadRequest("Page must be greater than zero.");
 
     var domain = request.Host.ToString();
     var scheme = request.Scheme;
-    var userSlug = (string)request.RouteValues["userSlug"];
+    var hostname = request.Host.Host;
+    if (await factory.GetInstance(hostname).GetUserBySlugAsync(userSlug) == null)
+        return Results.NotFound();
 
+    var (notes, count) = await GitHubActivityService.GetNotesAsync(factory.GetInstance(hostname, userSlug), page ?? 1);
+    var actorId = $"{scheme}://{domain}/{userSlug}";
+    var outboxId = $"{actorId}/outbox";
     var collection = new ActivityPubCollection
     {
-        Id = $"{scheme}://{domain}/{userSlug}/outbox",
-        Type = "OrderedCollection",
-        TotalItems = 0,
-        OrderedItems = Array.Empty<object>()
+        Id = page.HasValue ? $"{outboxId}?page={page}" : outboxId,
+        Type = page.HasValue ? "OrderedCollectionPage" : "OrderedCollection",
+        TotalItems = count,
+        OrderedItems = notes.Select(note => GitHubActivityService.CreateActivity(actorId, note)).ToArray(),
+        First = !page.HasValue && count > 100 ? $"{outboxId}?page=1" : null,
+        PartOf = page.HasValue ? outboxId : null,
+        Next = page.HasValue && (long)page.Value * 100 < count ? $"{outboxId}?page={page.Value + 1}" : null,
+        Prev = page > 1 ? $"{outboxId}?page={page.Value - 1}" : null
     };
 
     return Results.Json(collection, new System.Text.Json.JsonSerializerOptions
@@ -741,6 +768,33 @@ app.MapGet("/{userSlug}/outbox", async (HttpRequest request) =>
         WriteIndented = false,
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     }, contentType: "application/activity+json");
+});
+
+app.MapGet("/{userSlug}/github/{id}/activity", async (HttpRequest request, string userSlug, string id, LocalDbFactory factory) =>
+{
+    if (await factory.GetInstance(request.Host.Host).GetUserBySlugAsync(userSlug) == null)
+        return Results.NotFound();
+    var note = await GitHubActivityService.GetNoteAsync(factory.GetInstance(request.Host.Host, userSlug), id);
+    if (note == null)
+        return Results.NotFound();
+    var actorId = $"{request.Scheme}://{request.Host}/{userSlug}";
+    return Results.Json(GitHubActivityService.CreateActivity(actorId, note), contentType: "application/activity+json");
+});
+
+app.MapGet("/{userSlug}/github/{id}", async (HttpRequest request, string userSlug, string id, LocalDbFactory factory) =>
+{
+    if (await factory.GetInstance(request.Host.Host).GetUserBySlugAsync(userSlug) == null)
+        return Results.NotFound();
+    var note = await GitHubActivityService.GetNoteAsync(factory.GetInstance(request.Host.Host, userSlug), id);
+    if (note == null)
+        return Results.NotFound();
+    if (!ActivityPubHelper.IsActivityPubRequest(request.Headers.Accept.ToString()))
+        return Results.Redirect(note.SourceUrl);
+
+    var actorId = $"{request.Scheme}://{request.Host}/{userSlug}";
+    var result = GitHubActivityService.CreateNote(actorId, note);
+    result["@context"] = "https://www.w3.org/ns/activitystreams";
+    return Results.Json(result, contentType: "application/activity+json");
 });
 
 
