@@ -1,4 +1,7 @@
-# FediProfile - The Decentralized Link-in-Bio
+---
+title: FediProfile - The Decentralized Link-in-Bio
+description: A federated profile for your links, badges, and public activity.
+---
 
 Your links, badges, and identity - powered by the Fediverse.  
 The open-source, federated alternative to Linktree.
@@ -18,6 +21,7 @@ It's designed for two audiences:
 - **Unlimited Links** — Add as many links as you want, organize them your way.
 - **ActivityPub Native** — Your profile is discoverable and followable from any Fediverse instance.
 - **GitHub activity** — Enable AutoBoost on a GitHub account profile link to publish its public Atom feed as Notes from your FediProfile actor. The initial import includes activity from seven days before the link was added; subsequent activity is imported periodically. GitHub controls which events appear in its feed, and private activity is not imported. Notes link back to GitHub. Replies in the Fediverse are not monitored; use GitHub for discussion.
+- **RSS and Atom publishing** — Opt in to publish recent items from a public feed as Notes from your FediProfile actor. The Notes link to the original items; they are not boosts from the original account.
 - **Badge Collection** — Receive and showcase verifiable badges from issuers across the Fediverse via [BadgeFed](https://badgefed.org).
 - **Login with Mastodon** — No new password required. Authenticate with your existing Mastodon account from any instance.
 - **Auto-Boost & Relay** — Consolidate your Fediverse presence by automatically boosting posts from your other accounts.
@@ -30,6 +34,59 @@ It's designed for two audiences:
 2. **Pick your username** — Choose a short, memorable slug. Your profile goes live instantly.
 3. **Add links & badges** — Drop in your links. Badges arrive automatically from issuers across the Fediverse.
 
+### Publish a public feed
+
+1. Add a link containing the direct, public HTTPS URL of an RSS 2.0 or Atom feed.
+2. Select the RSS icon and save the link.
+3. Enable AutoBoost on the saved link.
+
+FediProfile validates the feed before enabling it and checks it approximately every five minutes. It imports eligible entries from at most the last seven days, subject to the link creation date. Each entry needs an HTTPS link, a publication date (or an Atom updated date), and either a title or an RSS description. Notes contain the title or a short description excerpt and a link, not the full article or media. Provider feeds can omit items, change, or rate-limit requests. Polling failures are logged.
+
+This is one-way publishing, not a native boost or a bridge for replies and likes. Replies to these Notes are not monitored. Disable AutoBoost before changing the feed URL or RSS icon.
+
+### Choose a profile theme
+
+Choose **Business Blue** in the profile editor for a professional blue layout with
+compact, two-column links and a badge and activity sidebar. On smaller screens,
+sections stack and links switch to a single column. Light and dark appearances
+follow your device settings. It is an optional theme; existing and new profiles
+keep their current default unless changed.
+
+### Manage your profile
+
+Open `/admin/` after signing in. Use the sidebar to manage your profile and links,
+followers, badges, recent posts, and preferences. On smaller screens, swipe or
+scroll the section navigation horizontally.
+
+Add public hashtags in the **Tags** field and select **Save Profile**. Separate tags
+with spaces or commas; the `#` prefix is optional. Profiles support up to 10 unique
+tags, each containing up to 30 Unicode letters, numbers, or underscores. Tags are
+normalized to lowercase, duplicates are removed, and an empty field clears them.
+Tags appear on your public profile and can be used to discover matching public profiles.
+When creating a profile from a Mastodon account, supported hashtags in its public
+bio and ActivityPub hashtag metadata are prepopulated, up to the profile tag limit.
+You can edit or remove these tags; existing profiles are not overwritten on login.
+
+Each user database stores tags in `ProfileTags(Tag)`. Profile saves atomically
+mirror them into the domain database's `ProfileTags(UserSlug, Tag, DisplayName,
+AvatarUrl)` table, indexed by tag for search without scanning user databases.
+Profile names and avatars are mirrored from the public profile settings for search
+results. Existing databases gain these tables and columns automatically. Tags are
+also published as `_fediprofile.tags` in the profile's actor JSON. Deleting a user
+removes their domain tag index entries.
+
+Browse matching profiles at `/tags/#fediverse`; search is public and paginated.
+The JSON endpoint is `/api/tags/fediverse`, with an optional `offset` query
+parameter for subsequent pages.
+
+Save your profile to publish changes to your name, bio, and photo. Links have their
+own save actions; the public profile link opens the published version in a new tab.
+Account deletion is separate under **Account** and requires your username to confirm.
+
+Instance owners can open **Instance settings** from the sidebar to manage branding,
+people, badge issuers, background jobs, and databases. User creation and advanced
+maintenance are expandable sections under **People**.
+
 ## Getting Started
 
 Choose one of the following ways to start FediProfile.
@@ -41,7 +98,8 @@ export AdminAuthentication__MastodonUser=mapache
 export AdminAuthentication__MastodonDomain=hachyderm.io
 ```
 
-After signing in with that Mastodon account, the hidden admin page is available at `/admin/root`.
+After signing in with that Mastodon account, instance administration is available at
+`/admin/root` or through **Instance settings** in the profile sidebar.
 
 ### Run a Precompiled .NET Build
 

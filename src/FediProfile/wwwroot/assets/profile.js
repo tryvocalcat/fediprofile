@@ -24,6 +24,7 @@ async function loadProfile() {
     
     if (nameEl) nameEl.textContent = actor.name || 'Profile';
     if (bioEl) bioEl.textContent = actor.summary || '';
+    renderProfileTags(actor._fediprofile?.tags);
 
     // Populate avatar
     const avatarEl = document.getElementById('profile-avatar');
@@ -54,6 +55,30 @@ async function loadProfile() {
   }
 }
 
+
+function renderProfileTags(tags) {
+  const bio = document.getElementById('profile-bio');
+  if (!bio) return;
+  bio.querySelector('.profile-tags')?.remove();
+  if (!Array.isArray(tags) || tags.length === 0) return;
+
+  const list = document.createElement('span');
+  list.className = 'profile-tags';
+  list.setAttribute('role', 'list');
+  list.setAttribute('aria-label', 'Profile tags');
+  tags.forEach(tag => {
+    if (typeof tag !== 'string' || !tag) return;
+    const item = document.createElement('span');
+    item.setAttribute('role', 'listitem');
+    const link = document.createElement('a');
+    link.className = 'profile-tag';
+    link.href = '/tags/#' + encodeURIComponent(tag);
+    link.textContent = '#' + tag;
+    item.appendChild(link);
+    list.appendChild(item);
+  });
+  bio.appendChild(list);
+}
 
 function renderLinks(attachments) {
   const container = document.getElementById('profile-container');
@@ -331,6 +356,23 @@ function faviconUrl(postUrl) {
   return domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32` : '';
 }
 
+function githubActivityGroup(post) {
+  try {
+    const note = new URL(post.noteId);
+    const source = new URL(post.url);
+    const prefix = basePath + '/github/';
+    if (note.origin !== window.location.origin || !note.pathname.startsWith(prefix) ||
+        !/^[0-9a-f]{64}$/.test(note.pathname.slice(prefix.length)) ||
+        source.protocol !== 'https:' || source.hostname.toLowerCase() !== 'github.com') return null;
+    const parts = source.pathname.split('/').filter(Boolean);
+    const date = new Date(post.publishedUtc);
+    if (parts.length < 2 || !post.publishedUtc || Number.isNaN(date.getTime())) return null;
+    return { repository: `${parts[0]}/${parts[1]}`, day: date.toDateString() };
+  } catch {
+    return null;
+  }
+}
+
 async function loadRecentPosts() {
   try {
     const url = basePath + '/recent-posts?t=' + Date.now();
@@ -344,15 +386,14 @@ async function loadRecentPosts() {
     const container = document.getElementById('recent-posts-container');
     if (!section || !container) return;
 
-    let html = '';
-    posts.forEach(post => {
+    function renderPost(post, github) {
       const rawContent = post.content || '';
       const postUrl = post.url || '#';
-      const date = formatRelativeDate(post.boostedUtc || post.publishedUtc);
-      const mediaUrl = firstMediaUrlFromCsv(post.mediaUrls) || extractFirstImageUrl(rawContent, postUrl);
+      const date = formatRelativeDate(github ? post.publishedUtc : (post.boostedUtc || post.publishedUtc));
+      const mediaUrl = firstMediaUrlFromCsv(post.mediaUrls) || (github ? '' : extractFirstImageUrl(rawContent, postUrl));
 
       // Clean HTML and truncate to 300 chars
-      let cleanText = stripHtml(rawContent).trim();
+      let cleanText = (github ? rawContent : stripHtml(rawContent)).trim();
       if (!cleanText) {
         const domain = getDomain(postUrl);
         cleanText = domain ? 'Recent post on ' + domain : 'Recent post';
@@ -373,8 +414,8 @@ async function loadRecentPosts() {
         ? `<details class="rp-cw"><summary>${escapeHtml(post.summary)}</summary>${contentBody}</details>`
         : contentBody;
 
-      html += `
-        <a href="${escapeHtml(postUrl)}" target="_blank" rel="noopener" class="rp-card">
+      return `
+        <a href="${escapeHtml(postUrl)}" target="_blank" rel="noopener" class="rp-card${github ? ' rp-github' : ''}">
           <div class="rp-header">
             ${faviconHtml}
             <span class="rp-date">${escapeHtml(date)}</span>
@@ -382,7 +423,27 @@ async function loadRecentPosts() {
           <div class="rp-body">${summary}</div>
         </a>
       `;
-    });
+    }
+
+    let html = '';
+    for (let i = 0; i < posts.length;) {
+      const group = githubActivityGroup(posts[i]);
+      let end = i + 1;
+      if (group) {
+        while (end < posts.length) {
+          const next = githubActivityGroup(posts[end]);
+          if (!next || next.repository !== group.repository || next.day !== group.day) break;
+          end++;
+        }
+      }
+      if (end - i > 1) {
+        const cards = posts.slice(i, end).map(post => renderPost(post, true)).join('');
+        html += `<details class="rp-group"><summary>${end - i} GitHub updates &middot; ${escapeHtml(group.repository)}</summary><div class="rp-group-items">${cards}</div></details>`;
+      } else {
+        html += renderPost(posts[i], !!group);
+      }
+      i = end;
+    }
 
     container.innerHTML = html;
     section.style.display = '';
@@ -394,7 +455,8 @@ async function loadRecentPosts() {
 function formatRelativeDate(isoString) {
   if (!isoString) return '';
   try {
-    const date = new Date(isoString.endsWith('Z') ? isoString : isoString + 'Z');
+    const date = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(isoString) ? isoString : isoString + 'Z');
+    if (Number.isNaN(date.getTime())) return '';
     const now = new Date();
     const diffMs = now - date;
     const diffMins = Math.floor(diffMs / 60000);

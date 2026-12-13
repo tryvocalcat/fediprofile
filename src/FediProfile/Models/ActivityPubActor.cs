@@ -78,6 +78,11 @@ public class ActivityPubActor
 
 public class FediProfileExtension
 {
+    /// <summary>Gets or sets normalized public profile tags without hash prefixes.</summary>
+    [JsonPropertyName("tags")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Tags { get; set; }
+
     [JsonPropertyName("theme")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Theme { get; set; }

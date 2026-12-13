@@ -23,12 +23,12 @@
 <section class="admin-shell">
     <header class="admin-header">
         <div>
+            <p class="admin-eyebrow">Your workspace <span aria-hidden="true">/</span> Instance</p>
             <h1 class="admin-title">Instance Administration</h1>
-            <p class="admin-subtitle">Manage branding, navigation, and domain settings for this instance.</p>
+            <p class="admin-subtitle">A welcoming home for your community. Manage the details here.</p>
         </div>
-        <div style="display:flex;gap:0.5rem;align-items:center">
-            <a class="button button-ghost" href="/admin/">Back to Admin</a>
-            <a class="button button-ghost" href="/logout">Logout</a>
+        <div class="admin-header-actions">
+            <a class="button button-ghost" href="/" target="_blank" rel="noopener">View instance <span aria-hidden="true">&#8599;</span></a>
         </div>
     </header>
 
@@ -44,26 +44,33 @@
     }
     else
     {
-        <!-- Tabs -->
-        <div class="admin-tabs">
-            <button class="admin-tab @(_activeTab == "settings" ? "admin-tab-active" : "")"
-                    @onclick='() => SetTab("settings")'>Settings</button>
-            <button class="admin-tab @(_activeTab == "users" ? "admin-tab-active" : "")"
-                    @onclick='() => SetTab("users")'>Users</button>
-            <button class="admin-tab @(_activeTab == "jobs" ? "admin-tab-active" : "")"
-                    @onclick='() => SetTab("jobs")'>Job Queue</button>
-            <button class="admin-tab @(_activeTab == "sql" ? "admin-tab-active" : "")"
-                    @onclick='() => SetTab("sql")'>SQL</button>
-            <button class="admin-tab @(_activeTab == "badges" ? "admin-tab-active" : "")"
-                    @onclick='() => SetTab("badges")'>Badge Issuers</button>
-        </div>
+        <div class="admin-workspace">
+        <nav class="admin-section-nav" aria-label="Instance sections">
+            <p class="nav-group-label">Manage instance</p>
+            <button class="admin-section-tab @(_activeTab == "settings" ? "is-active" : "")" aria-pressed="@(_activeTab == "settings" ? "true" : "false")" aria-controls="instance-section"
+                    @onclick='() => SetTab("settings")'><span class="nav-symbol" aria-hidden="true">&#9881;</span> General settings</button>
+            <button class="admin-section-tab @(_activeTab == "users" ? "is-active" : "")" aria-pressed="@(_activeTab == "users" ? "true" : "false")" aria-controls="instance-section"
+                    @onclick='() => SetTab("users")'><span class="nav-symbol" aria-hidden="true">&#9825;</span> People</button>
+            <button class="admin-section-tab @(_activeTab == "badges" ? "is-active" : "")" aria-pressed="@(_activeTab == "badges" ? "true" : "false")" aria-controls="instance-section"
+                    @onclick='() => SetTab("badges")'><span class="nav-symbol" aria-hidden="true">&#9734;</span> Badge issuers</button>
+            <div class="nav-divider"></div>
+            <p class="nav-group-label">Operations</p>
+            <button class="admin-section-tab @(_activeTab == "jobs" ? "is-active" : "")" aria-pressed="@(_activeTab == "jobs" ? "true" : "false")" aria-controls="instance-section"
+                    @onclick='() => SetTab("jobs")'><span class="nav-symbol" aria-hidden="true">&#8801;</span> Job queue</button>
+            <button class="admin-section-tab @(_activeTab == "sql" ? "is-active" : "")" aria-pressed="@(_activeTab == "sql" ? "true" : "false")" aria-controls="instance-section"
+                    @onclick='() => SetTab("sql")'><span class="nav-symbol" aria-hidden="true">&#8984;</span> Database console</button>
+            <div class="nav-divider"></div>
+            <a class="admin-section-tab" href="/admin/"><span class="nav-symbol" aria-hidden="true">&#8592;</span> Back to my profile</a>
+            <div class="nav-note"><strong>Instance workspace</strong><p>These settings affect everyone on this domain.</p></div>
+        </nav>
+        <div class="admin-main" id="instance-section">
 
         @if (_activeTab == "settings")
         {
             <div class="admin-section">
                 @if (!string.IsNullOrEmpty(_message))
                 {
-                    <div class="alert @(_isError ? "alert-error" : "alert-success")">
+                    <div role="@(_isError ? "alert" : "status")" class="alert @(_isError ? "alert-error" : "alert-success")">
                         @_message
                     </div>
                 }
@@ -73,6 +80,9 @@
                     <p class="muted">Customize the name, logo, and header links shown for this domain.</p>
 
                     <form @onsubmit="SaveInstanceSettings" class="admin-form">
+                        <fieldset class="settings-group">
+                        <legend>Brand &amp; identity</legend>
+                        <p class="muted">The first things your community sees.</p>
                         <div class="form-group">
                             <label for="instanceName">Instance Name</label>
                             <input type="text" id="instanceName" @bind="_instanceName"
@@ -102,7 +112,11 @@
                             <textarea id="navbarLinks" class="form-control sql-textarea" rows="6" @bind="_navbarLinks"></textarea>
                             <small>One link per line in the format Label|Url. Example: Dashboard|/admin/</small>
                         </div>
+                        </fieldset>
 
+                        <fieldset class="settings-group">
+                        <legend>Profile experience</legend>
+                        <p class="muted">Choose what profile owners can see and customize.</p>
                         <div class="form-group">
                             <label>Wallet Tabs to Hide</label>
                             <div style="display:grid;gap:0.5rem;max-width:24rem">
@@ -137,7 +151,11 @@
                             </div>
                             <small>Choose which themes appear in the theme picker for users on this domain. Leave all unchecked to use the default theme list.</small>
                         </div>
+                        </fieldset>
 
+                        <fieldset class="settings-group">
+                        <legend>Sign-in &amp; discovery</legend>
+                        <p class="muted">Help new members find their way into your community.</p>
                         <div class="form-group">
                             <label for="joinMastodonUrl">Join Mastodon URL</label>
                             <input type="url" id="joinMastodonUrl" @bind="_joinMastodonUrl"
@@ -158,6 +176,7 @@
                                    placeholder="Social Vocal Cat" class="form-control" />
                             <small>The text shown on the featured button, e.g. "Social Vocal Cat". Falls back to the server domain when empty.</small>
                         </div>
+                        </fieldset>
 
                         <button type="submit" class="button button-primary" disabled="@_isProcessing">
                             @(_isProcessing ? "Saving..." : "Save Instance Settings")
@@ -223,8 +242,8 @@
         {
             <div class="admin-section">
                 <article class="card">
-                    <h2>User Management</h2>
-                    <p class="muted">Register new users into the system</p>
+                    <h2>People</h2>
+                    <p class="muted">Manage the profiles and access that make up your community.</p>
 
                     @if (!string.IsNullOrEmpty(_message))
                     {
@@ -233,11 +252,13 @@
                         </div>
                     }
 
+                    <details class="admin-disclosure">
+                    <summary>Create a user</summary>
                     <form @onsubmit="CreateUser" class="admin-form">
                         <div class="form-group">
                             <label for="userSlug">User Slug (username)</label>
                             <input type="text" id="userSlug" @bind="_newUserSlug" required
-                                   placeholder="e.g., john-doe" pattern="[a-zA-Z0-9_-]+"
+                                   placeholder="e.g., john-doe" pattern="[a-zA-Z0-9_\-]+"
                                    class="form-control" />
                             <small>Only letters, numbers, hyphens, and underscores allowed</small>
                         </div>
@@ -252,6 +273,7 @@
                             @(_isProcessing ? "Creating..." : "Create User")
                         </button>
                     </form>
+                    </details>
 
                     <div class="admin-section">
                         <h3>Registered Users (@(_users?.Count ?? 0))</h3>
@@ -265,18 +287,22 @@
                         }
                         else
                         {
+                            <div class="table-scroll" role="region" aria-label="Registered users" tabindex="0">
                             <table class="user-table">
                                 <thead>
                                     <tr>
                                         <th>Slug</th>
                                         <th>Display Name</th>
                                         <th>Admin</th>
-                                        <th>Created</th>
+                                        <th aria-sort="@UserSortAria("created")"><button type="button" class="user-sort" @onclick='() => SortUsers("created")'>Created @UserSortIndicator("created")</button></th>
+                                        <th aria-sort="@UserSortAria("updated")"><button type="button" class="user-sort" @onclick='() => SortUsers("updated")' title="Last update to the domain user account">Updated @UserSortIndicator("updated")</button></th>
+                                        <th aria-sort="@UserSortAria("following")"><button type="button" class="user-sort" @onclick='() => SortUsers("following")' title="Actors indexed for auto-boost">Following @UserSortIndicator("following")</button></th>
+                                        <th aria-sort="@UserSortAria("verified")"><button type="button" class="user-sort" @onclick='() => SortUsers("verified")'>Verified URIs @UserSortIndicator("verified")</button></th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (var user in _users)
+                                    @foreach (var user in SortedUsers)
                                     {
                                         <tr>
                                             <td><strong>@user.Slug</strong></td>
@@ -292,6 +318,9 @@
                                                 }
                                             </td>
                                             <td>@user.CreatedUtc</td>
+                                            <td>@user.UpdatedUtc</td>
+                                            <td>@user.FollowingCount</td>
+                                            <td>@user.VerifiedUriCount</td>
                                             <td>
                                                 <a href="/@user.Slug" target="_blank" class="button button-small">View</a>
                                                 <a href="/admin/?impersonate=@user.Slug" class="button button-small button-secondary">Edit</a>
@@ -337,9 +366,12 @@
                                     }
                                 </tbody>
                             </table>
+                            </div>
                         }
 
-                        <div style="margin-top:1.5rem;border-top:1px solid var(--border, #e0e0e0);padding-top:1rem">
+                        <details class="admin-disclosure">
+                            <summary>Advanced maintenance</summary>
+                        <div class="admin-maintenance">
                             <h3>Maintenance</h3>
                             <p class="muted">Backfill verified URIs for all users by fetching their Mastodon ActivityPub actor.</p>
                             <button class="button button-secondary" @onclick="BackfillVerifiedUris" disabled="@_isProcessing">
@@ -393,6 +425,7 @@
                                 }
                             </div>
                         </div>
+                        </details>
                     </div>
                 </article>
             </div>
@@ -619,8 +652,9 @@
         {
             <div class="admin-section">
                 <article class="card">
-                    <h2>SQL Query</h2>
+                    <h2>Database console</h2>
                     <p class="muted">Execute SQL queries against any database in the data directory.</p>
+                    <div class="alert alert-warning">Advanced tool. Queries can permanently change or delete data. Back up your databases before making changes.</div>
 
                     <div class="admin-form">
                         <div class="form-group">
@@ -808,6 +842,7 @@
                         }
                         else
                         {
+                            <div class="table-scroll" role="region" aria-label="Registered badge issuers" tabindex="0">
                             <table class="user-table">
                                 <thead>
                                     <tr>
@@ -839,39 +874,18 @@
                                     }
                                 </tbody>
                             </table>
+                            </div>
                         }
                     </div>
                 </article>
             </div>
         }
+        </div>
+        </div>
     }
 </section>
 
 <style>
-    /* Tabs */
-    .admin-tabs {
-        display: flex;
-        gap: 0;
-        border-bottom: 2px solid var(--border, #e0e0e0);
-        margin-bottom: 1.5rem;
-    }
-    .admin-tab {
-        padding: 0.6rem 1.4rem;
-        background: transparent;
-        border: none;
-        border-bottom: 3px solid transparent;
-        font-size: 0.95rem;
-        font-weight: 500;
-        color: var(--text-muted, #888);
-        cursor: pointer;
-        transition: all 0.15s;
-    }
-    .admin-tab:hover { color: var(--text, #222); }
-    .admin-tab-active {
-        color: var(--primary, #6366f1);
-        border-bottom-color: var(--primary, #6366f1);
-    }
-
     /* Jobs table */
     .jobs-table-wrap { overflow-x: auto; }
     .jobs-table td, .jobs-table th { white-space: nowrap; font-size: 0.88rem; }
@@ -1049,7 +1063,34 @@
     private string? _newDisplayName;
     private string? _message;
     private bool _isError;
-    private List<(int Id, string Slug, string? DisplayName, string CreatedUtc, bool IsAdmin)>? _users;
+    private List<(int Id, string Slug, string? DisplayName, string CreatedUtc, string UpdatedUtc, bool IsAdmin, long FollowingCount, long VerifiedUriCount)>? _users;
+    private string _userSort = "created";
+    private bool _userSortDescending = true;
+
+    private IEnumerable<(int Id, string Slug, string? DisplayName, string CreatedUtc, string UpdatedUtc, bool IsAdmin, long FollowingCount, long VerifiedUriCount)> SortedUsers
+    {
+        get
+        {
+            var users = _users ?? [];
+            var sorted = _userSort switch
+            {
+                "updated" => _userSortDescending ? users.OrderByDescending(u => u.UpdatedUtc, StringComparer.Ordinal) : users.OrderBy(u => u.UpdatedUtc, StringComparer.Ordinal),
+                "following" => _userSortDescending ? users.OrderByDescending(u => u.FollowingCount) : users.OrderBy(u => u.FollowingCount),
+                "verified" => _userSortDescending ? users.OrderByDescending(u => u.VerifiedUriCount) : users.OrderBy(u => u.VerifiedUriCount),
+                _ => _userSortDescending ? users.OrderByDescending(u => u.CreatedUtc, StringComparer.Ordinal) : users.OrderBy(u => u.CreatedUtc, StringComparer.Ordinal)
+            };
+            return sorted.ThenBy(u => u.Slug, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    private void SortUsers(string column)
+    {
+        _userSortDescending = _userSort != column || !_userSortDescending;
+        _userSort = column;
+    }
+
+    private string UserSortAria(string column) => _userSort == column ? (_userSortDescending ? "descending" : "ascending") : "none";
+    private string UserSortIndicator(string column) => _userSort == column ? (_userSortDescending ? "↓" : "↑") : "";
 
     // Jobs tab
     private List<SimpleJob>? _jobs;
@@ -1379,7 +1420,7 @@
         }
     }
 
-    private async Task ToggleAdmin((int Id, string Slug, string? DisplayName, string CreatedUtc, bool IsAdmin) user)
+    private async Task ToggleAdmin((int Id, string Slug, string? DisplayName, string CreatedUtc, string UpdatedUtc, bool IsAdmin, long FollowingCount, long VerifiedUriCount) user)
     {
         _message = null;
         _isError = false;
@@ -1544,6 +1585,7 @@
             var fail = _backfillResults.Count(r => !r.Success);
             _message = $"Backfill complete: {ok} succeeded, {fail} failed out of {_backfillResults.Count} user(s).";
             _isError = fail > 0;
+            await LoadUsers();
         }
         catch (Exception ex)
         {

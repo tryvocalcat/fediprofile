@@ -142,7 +142,7 @@ public class ActorHelper
         }
     }
 
-    private static SocketsHttpHandler CreatePublicInboxHandler() => new()
+    internal static SocketsHttpHandler CreatePublicInboxHandler() => new()
     {
         AllowAutoRedirect = false,
         UseProxy = false,

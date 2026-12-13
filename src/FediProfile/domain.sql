@@ -19,6 +19,16 @@ CREATE TABLE IF NOT EXISTS Users (
 
 CREATE INDEX IF NOT EXISTS idx_users_slug ON Users(Slug);
 
+-- Search-ready mirror of normalized tags from each local profile.
+CREATE TABLE IF NOT EXISTS ProfileTags (
+    UserSlug TEXT NOT NULL COLLATE NOCASE,
+    Tag TEXT NOT NULL,
+    DisplayName TEXT,
+    AvatarUrl TEXT,
+    PRIMARY KEY (UserSlug, Tag)
+);
+CREATE INDEX IF NOT EXISTS IX_ProfileTags_Tag ON ProfileTags(Tag, UserSlug);
+
 -- ==============================================================================
 -- Following table: Domain-level index of which local users follow which actors
 -- Used by the shared inbox to fan-out incoming activities without scanning

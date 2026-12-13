@@ -75,6 +75,31 @@ h2 {
   color: var(--accent);
 }
 
+.profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  text-align: left;
+}
+
+.profile-tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--card);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
 .links-container {
   display: grid;
   gap: 24px;
@@ -457,6 +482,32 @@ h2 {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   word-break: break-word;
+}
+
+.rp-github .rp-content {
+  white-space: pre-line;
+}
+
+.rp-group {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card, #fff);
+}
+
+.rp-group > summary {
+  padding: 14px 16px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.rp-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10px 10px;
 }
 
 .rp-media-wrap {

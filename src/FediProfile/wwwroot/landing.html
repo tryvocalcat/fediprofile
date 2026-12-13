@@ -3,35 +3,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FediProfile — The Decentralized Link-in-Bio</title>
-    <meta name="description" content="Your links, badges, and identity — powered by the Fediverse. The open-source, federated alternative to Linktree.">
+    <title>FediProfile — Your place on the open social web</title>
+    <meta name="description" content="Bring your work, links, badges, and identity together in one profile connected to the open social web.">
     <style>
         :root {
-            --bg: #0a0a0f;
-            --ink: #e4e4e7;
-            --accent: #8b5cf6;
+            --bg: #111019;
+            --ink: #f3f1f8;
+            --accent: #c3adff;
             --accent-hover: #a78bfa;
             --accent-soft: rgba(139, 92, 246, 0.12);
-            --card: #18181b;
-            --card-hover: #27272a;
-            --border: #3f3f46;
+            --card: #1c1a28;
+            --card-hover: #272436;
+            --border: #393548;
             --shadow: rgba(0, 0, 0, 0.5);
-            --muted: #a1a1aa;
+            --muted: #b6b1c2;
             --success: #34d399;
         }
 
         @media (prefers-color-scheme: light) {
             :root {
-                --bg: #fafafa;
-                --ink: #18181b;
-                --accent: #8b5cf6;
+                --bg: #faf9fc;
+                --ink: #181625;
+                --accent: #6337c4;
                 --accent-hover: #7c3aed;
                 --accent-soft: rgba(139, 92, 246, 0.08);
                 --card: #ffffff;
-                --card-hover: #f4f4f5;
-                --border: #e4e4e7;
+                --card-hover: #f7f6fa;
+                --border: #e6e3ec;
                 --shadow: rgba(0, 0, 0, 0.08);
-                --muted: #71717a;
+                --muted: #625e6e;
                 --success: #059669;
             }
         }
@@ -39,6 +39,8 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         html { scroll-behavior: smooth; }
+
+        :focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 4px; }
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -72,7 +74,7 @@
             display: flex;
             align-items: center;
             gap: 10px;
-            font-weight: 800;
+            font-weight: 750;
             font-size: 1.25rem;
             color: var(--ink);
             text-decoration: none;
@@ -96,7 +98,7 @@
             align-items: center;
             gap: 8px;
             padding: 12px 28px;
-            border-radius: 12px;
+            border-radius: 10px;
             font-weight: 600;
             font-size: 1rem;
             text-decoration: none;
@@ -106,12 +108,12 @@
         }
 
         .btn-primary {
-            background: var(--accent);
+            background: #6d35d1;
             color: #fff;
-            box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);
+            box-shadow: 0 8px 20px rgba(93, 52, 185, 0.2);
         }
         .btn-primary:hover {
-            background: var(--accent-hover);
+            background: #5b21b6;
             transform: translateY(-2px);
             box-shadow: 0 8px 24px rgba(139, 92, 246, 0.5);
         }
@@ -131,42 +133,30 @@
 
         /* ── Hero ── */
         .hero {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
+            min-height: min(810px, 100vh);
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
             align-items: center;
-            justify-content: center;
-            text-align: center;
-            padding: 120px 24px 80px;
+            gap: clamp(40px, 6vw, 88px);
+            text-align: left;
+            padding: 140px max(28px, calc((100% - 1180px) / 2)) 95px;
             position: relative;
             overflow: hidden;
         }
 
+        .hero-copy { position: relative; z-index: 1; }
+
         .hero::before {
             content: '';
             position: absolute;
-            top: -40%;
-            left: 50%;
+            top: -32%;
+            left: 72%;
             transform: translateX(-50%);
             width: 800px;
             height: 800px;
             border-radius: 50%;
-            background: radial-gradient(circle, rgba(139, 92, 246, 0.15) 0%, transparent 70%);
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.13) 0%, transparent 70%);
             pointer-events: none;
-            animation: heroPulse 6s ease-in-out infinite;
-        }
-
-        @keyframes heroPulse {
-            0%, 100% { opacity: 0.6; transform: translateX(-50%) scale(1); }
-            50% { opacity: 1; transform: translateX(-50%) scale(1.05); }
-        }
-
-        .hero-logo {
-            width: 80px;
-            height: 80px;
-            margin-bottom: 24px;
-            animation: fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
-            filter: drop-shadow(0 0 30px rgba(139, 92, 246, 0.3));
         }
 
         .hero-badge {
@@ -176,20 +166,21 @@
             background: var(--accent-soft);
             border: 1px solid rgba(139, 92, 246, 0.25);
             color: var(--accent);
-            padding: 6px 16px;
+            padding: 7px 12px;
             border-radius: 999px;
-            font-size: 0.85rem;
-            font-weight: 600;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
             margin-bottom: 24px;
             animation: fadeUp 0.8s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
 
         .hero h1 {
-            font-size: clamp(2.5rem, 6vw, 4.5rem);
-            font-weight: 900;
-            letter-spacing: -0.03em;
-            line-height: 1.1;
-            margin-bottom: 20px;
+            font-size: clamp(2.8rem, 4.7vw, 4.5rem);
+            font-weight: 800;
+            letter-spacing: -0.055em;
+            line-height: 1.07;
+            margin-bottom: 24px;
             animation: fadeUp 0.8s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
 
@@ -200,11 +191,17 @@
             background-clip: text;
         }
 
+        @media (prefers-color-scheme: light) {
+            .hero h1 .gradient {
+                background-image: linear-gradient(135deg, #5b21b6, #9730a5);
+            }
+        }
+
         .hero-sub {
-            font-size: clamp(1.05rem, 2vw, 1.25rem);
+            font-size: clamp(1.05rem, 1.5vw, 1.2rem);
             color: var(--muted);
-            max-width: 560px;
-            margin: 0 auto 40px;
+            max-width: 510px;
+            margin: 0 0 32px;
             animation: fadeUp 0.8s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
 
@@ -212,8 +209,14 @@
             display: flex;
             gap: 16px;
             flex-wrap: wrap;
-            justify-content: center;
+            justify-content: flex-start;
             animation: fadeUp 0.8s 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        .hero-note {
+            color: var(--muted);
+            font-size: 0.83rem;
+            margin-top: 21px;
         }
 
         @keyframes fadeUp {
@@ -221,86 +224,128 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
-        /* ── Mockup Preview ── */
+        /* ── Profile previews ── */
         .hero-preview {
-            margin-top: 64px;
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: stretch;
+            gap: 14px;
             width: 100%;
-            max-width: 420px;
             animation: fadeUp 1s 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
 
         .preview-card {
             background: var(--card);
             border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 32px 24px;
-            box-shadow: 0 25px 50px -12px var(--shadow);
-            text-align: center;
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 20px 55px -22px var(--shadow);
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .preview-topline {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .preview-role {
+            color: var(--muted);
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .preview-mark { color: var(--accent); width: 17px; height: 17px; }
+        .preview-caption {
+            grid-column: 1 / -1;
+            text-align: right;
+            color: var(--muted);
+            font-size: 0.75rem;
         }
 
         .preview-avatar {
-            width: 64px;
-            height: 64px;
+            width: 62px;
+            height: 62px;
             border-radius: 50%;
-            background: linear-gradient(135deg, var(--accent), #c084fc);
-            margin: 0 auto 12px;
-            display: grid;
-            place-items: center;
-            font-size: 1.5rem;
-            color: #fff;
-            font-weight: 700;
+            object-fit: cover;
+            margin: 18px 0 12px;
+            border: 2px solid var(--border);
         }
 
         .preview-name {
             font-weight: 700;
-            font-size: 1.1rem;
-            margin-bottom: 4px;
+            font-size: 1rem;
+            line-height: 1.3;
+            margin-bottom: 5px;
         }
 
         .preview-handle {
-            font-size: 0.85rem;
+            font-size: 0.78rem;
+            line-height: 1.5;
             color: var(--muted);
-            margin-bottom: 20px;
+            min-height: 3em;
+            margin-bottom: 18px;
+        }
+
+        .preview-section-label {
+            color: var(--muted);
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            margin-bottom: 9px;
+        }
+
+        .preview-links {
+            display: grid;
+            gap: 7px;
+            margin-bottom: 18px;
         }
 
         .preview-link {
-            display: block;
-            padding: 14px 18px;
-            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-height: 42px;
+            padding: 8px 10px;
             background: var(--card-hover);
             border: 1px solid var(--border);
-            border-radius: 12px;
+            border-radius: 8px;
             color: var(--ink);
             font-weight: 600;
-            font-size: 0.95rem;
-            text-decoration: none;
-            transition: all 0.2s;
+            font-size: 0.74rem;
+            line-height: 1.3;
         }
-
-        .preview-link:hover {
-            border-color: var(--accent);
-            background: var(--accent-soft);
+        .preview-link svg {
+            width: 15px;
+            height: 15px;
+            color: var(--accent);
+            flex: 0 0 auto;
         }
-
-        .preview-badges {
+        .preview-footer {
             display: flex;
+            align-items: center;
             gap: 8px;
-            justify-content: center;
-            margin-top: 16px;
+            margin-top: auto;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.71rem;
+            font-weight: 600;
         }
-
-        .preview-badge-dot {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            display: grid;
-            place-items: center;
-            font-size: 1rem;
-        }
+        .preview-footer svg { width: 16px; height: 16px; color: var(--accent); flex: 0 0 auto; }
 
         /* ── Section commons ── */
         section {
             padding: 100px 24px;
+            scroll-margin-top: 72px;
         }
 
         .section-inner {
@@ -364,11 +409,14 @@
             height: 48px;
             border-radius: 12px;
             background: var(--accent-soft);
+            color: var(--accent);
             display: grid;
             place-items: center;
             font-size: 1.5rem;
             margin-bottom: 20px;
         }
+
+        .feature-icon svg { width: 23px; height: 23px; }
 
         .feature-card h3 {
             font-size: 1.15rem;
@@ -389,36 +437,38 @@
             border-bottom: 1px solid var(--border);
         }
 
-        .comparison-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 8px;
+        .connection-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            align-items: center;
+            gap: clamp(36px, 7vw, 90px);
         }
-
-        .comparison-table th,
-        .comparison-table td {
-            padding: 16px 20px;
+        .connection-copy .section-desc { margin-bottom: 24px; }
+        .connection-flow {
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            background: var(--bg);
+            padding: 26px;
+        }
+        .connection-node {
+            display: flex;
+            align-items: center;
+            gap: 14px;
             text-align: left;
-            border-bottom: 1px solid var(--border);
-            font-size: 0.95rem;
+            border: 1px solid var(--border);
+            background: var(--card);
+            border-radius: 12px;
+            padding: 16px;
         }
-
-        .comparison-table th {
-            font-weight: 700;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: var(--muted);
+        .connection-node svg { width: 23px; height: 23px; color: var(--accent); flex: 0 0 auto; }
+        .connection-node strong { display: block; font-size: 0.94rem; }
+        .connection-node span { display: block; color: var(--muted); font-size: 0.8rem; }
+        .connection-line {
+            height: 34px;
+            width: 1px;
+            margin-left: 27px;
+            background: var(--accent);
         }
-
-        .comparison-table td:first-child {
-            font-weight: 600;
-        }
-
-        .comparison-table td:nth-child(2) { color: var(--accent); font-weight: 700; }
-
-        .check { color: var(--success); font-weight: 700; }
-        .cross { color: var(--muted); opacity: 0.5; }
 
         /* ── How it works ── */
         .steps {
@@ -442,7 +492,7 @@
             width: 48px;
             height: 48px;
             border-radius: 50%;
-            background: linear-gradient(135deg, var(--accent), #c084fc);
+            background: #6d35d1;
             color: #fff;
             font-weight: 800;
             font-size: 1.1rem;
@@ -475,38 +525,17 @@
             gap: 24px;
         }
 
-        .support-icon {
-            width: 64px;
-            height: 64px;
-            border-radius: 16px;
-            background: linear-gradient(135deg, #ff5e5b 0%, #ff9966 100%);
-            display: grid;
-            place-items: center;
-            font-size: 2rem;
-            box-shadow: 0 8px 24px rgba(255, 94, 91, 0.25);
-        }
-
         .support-box p {
             color: var(--muted);
             max-width: 480px;
             font-size: 1.05rem;
         }
 
-        .btn-kofi {
-            background: #ff5e5b;
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(255, 94, 91, 0.35);
-        }
-        .btn-kofi:hover {
-            background: #e8524f;
-            transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(255, 94, 91, 0.45);
-        }
-
         /* ── CTA ── */
         .cta {
             text-align: center;
             position: relative;
+            overflow: hidden;
         }
 
         .cta::before {
@@ -566,30 +595,62 @@
         }
 
         /* ── Mobile ── */
-        @media (max-width: 640px) {
-            nav { padding: 12px 16px; }
+        @media (max-width: 900px) {
             .nav-links .hide-mobile { display: none; }
-            section { padding: 64px 16px; }
-            .features-grid { grid-template-columns: 1fr; }
-            .comparison-table { font-size: 0.85rem; }
-            .comparison-table th, .comparison-table td { padding: 12px 10px; }
-            .cta-box { padding: 40px 24px; }
-            .steps { grid-template-columns: 1fr; }
         }
 
-        /* ── Scroll animations ── */
-        .reveal {
-            opacity: 0;
-            transform: translateY(30px);
-            transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+        @media (max-width: 800px) {
+            .hero {
+                min-height: auto;
+                grid-template-columns: 1fr;
+                text-align: center;
+                padding: 120px 24px 70px;
+            }
+            .hero-sub { margin-left: auto; margin-right: auto; }
+            .hero-actions { justify-content: center; }
+            .hero-preview { max-width: 520px; margin: 0 auto; }
+            .connection-layout { grid-template-columns: 1fr; }
         }
-        .reveal.visible {
-            opacity: 1;
-            transform: translateY(0);
+
+        @media (max-width: 640px) {
+            nav { padding: 12px 16px; }
+            .nav-brand { font-size: 1.05rem; gap: 6px; }
+            .nav-brand svg { width: 24px; height: 24px; }
+            .nav-links .btn { padding: 9px 12px; font-size: 0.8rem; }
+            section { padding: 64px 16px; }
+            .hero h1 { font-size: clamp(2.2rem, 10vw, 3rem); }
+            .features-grid { grid-template-columns: 1fr; }
+            .cta-box { padding: 40px 24px; }
+            .steps { grid-template-columns: 1fr; }
+            .footer-links { flex-wrap: wrap; }
+        }
+
+        @media (max-width: 520px) {
+            .hero { padding-left: 16px; padding-right: 16px; }
+            .hero-preview { grid-template-columns: 1fr; max-width: 320px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
 <body>
+
+    <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+        <symbol id="icon-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.1l-1.7 1.7"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.9l1.7-1.7"/></symbol>
+        <symbol id="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+        <symbol id="icon-award" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="m8.6 12-1.2 8 4.6-2 4.6 2-1.2-8"/></symbol>
+        <symbol id="icon-profile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+        <symbol id="icon-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l2.2-6 3.2 10 2.2-6H20"/></symbol>
+        <symbol id="icon-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+        <symbol id="icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M14 7l5 5-5 5"/></symbol>
+    </svg>
 
     <!-- Nav -->
     <nav>
@@ -611,182 +672,134 @@
         </a>
         <div class="nav-links">
             <a href="#features" class="hide-mobile">Features</a>
-            <a href="#compare" class="hide-mobile">Compare</a>
+            <a href="#compare" class="hide-mobile">Why FediProfile</a>
             <a href="#how" class="hide-mobile">How it works</a>
             <a href="#support" class="hide-mobile">Support</a>
+            <a href="/tags/" class="hide-mobile">Explore tags</a>
             <a href="https://github.com/tryvocalcat/fediprofile" target="_blank" class="hide-mobile">GitHub</a>
             <a href="/login" class="btn btn-sm btn-primary" style="color: white">Get Started</a>
         </div>
     </nav>
 
+    <main>
     <!-- Hero -->
     <section class="hero">
-        <svg class="hero-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M50 8 L88 28 L88 72 L50 92 L12 72 L12 28 Z" stroke="url(#grad1)" stroke-width="4" fill="none"/>
-            <circle cx="50" cy="8" r="6" fill="url(#grad1)"/>
-            <circle cx="88" cy="28" r="6" fill="url(#grad1)"/>
-            <circle cx="88" cy="72" r="6" fill="url(#grad1)"/>
-            <circle cx="50" cy="92" r="6" fill="url(#grad1)"/>
-            <circle cx="12" cy="72" r="6" fill="url(#grad1)"/>
-            <circle cx="12" cy="28" r="6" fill="url(#grad1)"/>
-            <line x1="50" y1="8" x2="88" y2="72" stroke="url(#grad1)" stroke-width="2" opacity="0.35"/>
-            <line x1="88" y1="28" x2="12" y2="72" stroke="url(#grad1)" stroke-width="2" opacity="0.35"/>
-            <line x1="50" y1="92" x2="12" y2="28" stroke="url(#grad1)" stroke-width="2" opacity="0.35"/>
-            <circle cx="50" cy="50" r="9" fill="url(#grad1)" opacity="0.8"/>
-            <defs>
-                <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#8b5cf6"/>
-                    <stop offset="50%" stop-color="#c084fc"/>
-                    <stop offset="100%" stop-color="#f0abfc"/>
-                </linearGradient>
-            </defs>
-        </svg>
-
-        <div class="hero-badge">&#10024; Open Source &amp; Federated</div>
-
-        <h1>Your links.<br><span class="gradient">Your identity.</span><br>Your network.</h1>
-
-        <p class="hero-sub">
-            The decentralized link-in-bio that connects to the Fediverse. 
-            Share links, collect badges, and own your online presence &mdash; no corporation in the middle.
-        </p>
-
-        <div class="hero-actions">
-            <a href="/login" class="btn btn-primary">Create Your Profile &rarr;</a>
-            <a href="#features" class="btn btn-ghost">See Features</a>
+        <div class="hero-copy">
+            <div class="hero-badge">A profile for the open social web</div>
+            <h1>Your work deserves a <span class="gradient">wider world.</span></h1>
+            <p class="hero-sub">
+                Bring your work, links, and credentials together in a profile people
+                can discover and follow across the fediverse.
+            </p>
+            <div class="hero-actions">
+                <a href="/login" class="btn btn-primary">Create your profile &rarr;</a>
+                <a href="#compare" class="btn btn-ghost">See how it works</a>
+            </div>
+            <p class="hero-note">Open source &nbsp;&middot;&nbsp; ActivityPub-powered &nbsp;&middot;&nbsp; Built for you</p>
         </div>
 
-        <!-- Mockup -->
-        <div class="hero-preview">
-            <div class="preview-card">
-                <div class="preview-avatar">A</div>
-                <div class="preview-name">Alex Rivera</div>
-                <div class="preview-handle">@alex@mastodon.social</div>
-                <a href="#" class="preview-link" onclick="return false">&#127912; My Portfolio</a>
-                <a href="#" class="preview-link" onclick="return false">&#128240; Latest Blog Post</a>
-                <a href="#" class="preview-link" onclick="return false">&#128187; Open Source Projects</a>
-                <div class="preview-badges">
-                    <div class="preview-badge-dot" style="background: rgba(139,92,246,0.15)">&#127942;</div>
-                    <div class="preview-badge-dot" style="background: rgba(52,211,153,0.15)">&#9989;</div>
-                    <div class="preview-badge-dot" style="background: rgba(251,191,36,0.15)">&#11088;</div>
+        <div class="hero-preview" aria-label="Example profiles">
+            <article class="preview-card">
+                <div class="preview-topline">
+                    <span class="preview-role">Professional</span>
+                    <svg class="preview-mark" aria-hidden="true"><use href="#icon-globe"/></svg>
                 </div>
-            </div>
+                <img class="preview-avatar" src="/assets/landing-professional.webp" alt="" width="62" height="62">
+                <h2 class="preview-name">Alex Morgan</h2>
+                <p class="preview-handle">Product strategist &amp;<br>community builder</p>
+                <span class="preview-section-label">Featured</span>
+                <div class="preview-links">
+                    <div class="preview-link"><svg aria-hidden="true"><use href="#icon-link"/></svg>Projects &amp; portfolio</div>
+                    <div class="preview-link"><svg aria-hidden="true"><use href="#icon-award"/></svg>Credentials &amp; badges</div>
+                    <div class="preview-link"><svg aria-hidden="true"><use href="#icon-profile"/></svg>Connect with me</div>
+                </div>
+                <div class="preview-footer"><svg aria-hidden="true"><use href="#icon-globe"/></svg>Connected to the fediverse</div>
+            </article>
+            <article class="preview-card">
+                <div class="preview-topline">
+                    <span class="preview-role">Creator</span>
+                    <svg class="preview-mark" aria-hidden="true"><use href="#icon-globe"/></svg>
+                </div>
+                <img class="preview-avatar" src="/assets/landing-creator.webp" alt="" width="62" height="62">
+                <h2 class="preview-name">Jordan Lee</h2>
+                <p class="preview-handle">Writer, designer &amp;<br>independent creator</p>
+                <span class="preview-section-label">Featured</span>
+                <div class="preview-links">
+                    <div class="preview-link"><svg aria-hidden="true"><use href="#icon-link"/></svg>Stories &amp; projects</div>
+                    <div class="preview-link"><svg aria-hidden="true"><use href="#icon-award"/></svg>Selected badges</div>
+                    <div class="preview-link"><svg aria-hidden="true"><use href="#icon-profile"/></svg>Connect with me</div>
+                </div>
+                <div class="preview-footer"><svg aria-hidden="true"><use href="#icon-globe"/></svg>Connected to the fediverse</div>
+            </article>
+            <p class="preview-caption">Illustrative profiles, no real people.</p>
         </div>
     </section>
 
     <!-- Features -->
     <section id="features">
         <div class="section-inner section-center">
-            <span class="section-label">&#9889; Features</span>
-            <h2 class="section-title">Everything you need.<br>Nothing you don't.</h2>
+            <span class="section-label">Built for a connected identity</span>
+            <h2 class="section-title">More than a page.<br>A place to be found.</h2>
             <p class="section-desc">
-                A powerful, privacy-respecting profile hub that puts you in control of your online identity.
+                Your professional and creative life lives in more than one place.
+                Give it a home that connects the dots.
             </p>
         </div>
         <div class="section-inner">
             <div class="features-grid">
                 <div class="feature-card reveal">
-                    <div class="feature-icon">&#128279;</div>
-                    <h3>Link-in-Bio</h3>
-                    <p>Add unlimited links, organize them your way. A clean, fast profile page that works everywhere.</p>
+                    <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-link"/></svg></div>
+                    <h3>Everything in one place</h3>
+                    <p>Bring your projects, articles, and social links together in a profile that feels like you.</p>
                 </div>
                 <div class="feature-card reveal">
-                    <div class="feature-icon">&#127760;</div>
-                    <h3>ActivityPub Native</h3>
-                    <p>Your profile is a first-class citizen on Mastodon, Pleroma, Misskey and every ActivityPub platform.</p>
+                    <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-globe"/></svg></div>
+                    <h3>A profile people can follow</h3>
+                    <p>FediProfile uses ActivityPub, so people can follow your profile from Mastodon and other compatible apps.</p>
                 </div>
                 <div class="feature-card reveal">
-                    <div class="feature-icon">&#127942;</div>
-                    <h3>Badge Collection</h3>
-                    <p>Receive and showcase verifiable badges from issuers across the Fediverse. Proof of achievement, decentralized.</p>
+                    <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-award"/></svg></div>
+                    <h3>Show what you've earned</h3>
+                    <p>Collect and display badges and credentials alongside the work and communities behind them.</p>
                 </div>
                 <div class="feature-card reveal">
-                    <div class="feature-icon">&#128275;</div>
-                    <h3>Login with Mastodon</h3>
-                    <p>No new password needed. Sign in with your existing Mastodon account from any instance.</p>
+                    <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-profile"/></svg></div>
+                    <h3>Start with an account you have</h3>
+                    <p>Sign in with Mastodon, GitHub, or LinkedIn where enabled. Your provider password stays with your provider.</p>
                 </div>
                 <div class="feature-card reveal">
-                    <div class="feature-icon">&#128640;</div>
-                    <h3>Auto-Boost &amp; Relay</h3>
-                    <p>Consolidate your Fediverse presence. Automatically boost posts from your other accounts into one unified profile.</p>
+                    <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-activity"/></svg></div>
+                    <h3>Keep your profile in motion</h3>
+                    <p>Choose accounts to automatically boost their posts, bringing selected activity to your profile.</p>
                 </div>
                 <div class="feature-card reveal">
-                    <div class="feature-icon">&#129505;</div>
-                    <h3>Open Source</h3>
-                    <p>Fully transparent. Self-host it, audit it, or contribute on GitHub. Your data stays yours, always.</p>
+                    <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-code"/></svg></div>
+                    <h3>Open by design</h3>
+                    <p>Explore the source, contribute, or run your own instance. Your online home is not tied to one provider.</p>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Comparison -->
+    <!-- Federation -->
     <section id="compare" class="comparison">
-        <div class="section-inner section-center">
-            <span class="section-label">&#128200; Compare</span>
-            <h2 class="section-title">Why FediProfile?</h2>
-            <p class="section-desc">See how we stack up against the walled-garden alternatives.</p>
-
-            <div style="overflow-x:auto;">
-                <table class="comparison-table reveal">
-                    <thead>
-                        <tr>
-                            <th>Feature</th>
-                            <th>FediProfile</th>
-                            <th>Linktree</th>
-                            <th>Others</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>Unlimited links</td>
-                            <td class="check">&#10003; Free</td>
-                            <td class="check">&#10003; Free</td>
-                            <td class="check">&#10003; Varies</td>
-                        </tr>
-                        <tr>
-                            <td>Federated identity</td>
-                            <td class="check">&#10003;</td>
-                            <td class="cross">&#10005;</td>
-                            <td class="cross">&#10005;</td>
-                        </tr>
-                        <tr>
-                            <td>Badge / credential system</td>
-                            <td class="check">&#10003; Built-in</td>
-                            <td class="cross">&#10005;</td>
-                            <td class="cross">&#10005;</td>
-                        </tr>
-                        <tr>
-                            <td>ActivityPub integration</td>
-                            <td class="check">&#10003; Native</td>
-                            <td class="cross">&#10005;</td>
-                            <td class="cross">&#10005;</td>
-                        </tr>
-                        <tr>
-                            <td>Self-hostable</td>
-                            <td class="check">&#10003;</td>
-                            <td class="cross">&#10005;</td>
-                            <td>Some</td>
-                        </tr>
-                        <tr>
-                            <td>Open source</td>
-                            <td class="check">&#10003;</td>
-                            <td class="cross">&#10005;</td>
-                            <td>Some</td>
-                        </tr>
-                        <tr>
-                            <td>No tracking / analytics sold</td>
-                            <td class="check">&#10003;</td>
-                            <td class="cross">&#10005;</td>
-                            <td class="cross">&#10005;</td>
-                        </tr>
-                        <tr>
-                            <td>Price</td>
-                            <td class="check">Free forever</td>
-                            <td>Free / $9+</td>
-                            <td>Varies</td>
-                        </tr>
-                    </tbody>
-                </table>
+        <div class="section-inner connection-layout">
+            <div class="connection-copy">
+                <span class="section-label">Made for connection</span>
+                <h2 class="section-title">Your profile is part of the conversation.</h2>
+                <p class="section-desc">A link page waits to be visited. FediProfile is also an ActivityPub profile, so people using compatible social apps can discover and follow you.</p>
+                <a href="/login" class="btn btn-ghost">Make your profile &rarr;</a>
+            </div>
+            <div class="connection-flow" aria-label="How your profile connects to the fediverse">
+                <div class="connection-node">
+                    <svg aria-hidden="true"><use href="#icon-profile"/></svg>
+                    <div><strong>Your FediProfile</strong><span>Your work, credentials, and links</span></div>
+                </div>
+                <div class="connection-line" aria-hidden="true"></div>
+                <div class="connection-node">
+                    <svg aria-hidden="true"><use href="#icon-globe"/></svg>
+                    <div><strong>The fediverse</strong><span>Mastodon and compatible ActivityPub apps</span></div>
+                </div>
             </div>
         </div>
     </section>
@@ -794,14 +807,14 @@
     <!-- How it works -->
     <section id="how">
         <div class="section-inner section-center">
-            <span class="section-label">&#127919; How it works</span>
-            <h2 class="section-title">Live in 60 seconds</h2>
-            <p class="section-desc">Three steps. No credit card. No app to install.</p>
+            <span class="section-label">How it works</span>
+            <h2 class="section-title">Make it yours in three steps</h2>
+            <p class="section-desc">Use an account you already have and make a home for what you share.</p>
 
             <div class="steps">
                 <div class="step reveal">
-                    <h3>Sign in with Mastodon</h3>
-                    <p>Enter your instance domain and authorize FediProfile. That's your account — done.</p>
+                    <h3>Sign in with an existing account</h3>
+                    <p>Choose an available provider and authorize FediProfile. We never receive your provider password.</p>
                 </div>
                 <div class="step reveal">
                     <h3>Pick your username</h3>
@@ -818,16 +831,15 @@
     <!-- Support -->
     <section id="support" class="support">
         <div class="section-inner section-center">
-            <span class="section-label">&#10084;&#65039; Support</span>
+            <span class="section-label">Support</span>
             <h2 class="section-title">Help keep FediProfile alive</h2>
             <div class="support-box reveal">
-                <div class="support-icon">&#9749;</div>
                 <p>
-                    FediProfile and BadgeFed are free, open source, and built with love. 
-                    If it's useful to you, consider buying me a coffee to help cover hosting costs and fuel development.
+                    FediProfile and BadgeFed are free and open source.
+                    If you find them useful, support helps cover hosting and ongoing development.
                 </p>
-                <a href="https://ko-fi.com/mahopacheco" target="_blank" rel="noopener" class="btn btn-kofi">
-                    &#9749; Buy Me a Coffee on Ko-fi
+                <a href="https://ko-fi.com/mahopacheco" target="_blank" rel="noopener" class="btn btn-ghost">
+                    Support on Ko-fi &rarr;
                 </a>
             </div>
         </div>
@@ -836,17 +848,18 @@
     <!-- CTA -->
     <section class="cta">
         <div class="cta-box reveal">
-            <h2>Ready to own your online presence?</h2>
-            <p>Join the growing network of people who chose federation over corporate walled gardens.</p>
-            <a href="/login" class="btn btn-primary">Create Your Free Profile &rarr;</a>
+            <h2>Make room for everything you do.</h2>
+            <p>Create a profile that brings your work and your network together.</p>
+            <a href="/login" class="btn btn-primary">Create your profile &rarr;</a>
         </div>
     </section>
+    </main>
 
     <!-- Footer -->
     <footer>
         <div class="footer-links">
             <a href="#features">Features</a>
-            <a href="#compare">Compare</a>
+            <a href="#compare">Why FediProfile</a>
             <a href="#how">How it works</a>
             <a href="#support">Support</a>
             <a href="https://github.com/tryvocalcat/fediprofile" target="_blank">GitHub</a>
@@ -855,18 +868,5 @@
         <p>&copy; 2026 FediProfile &mdash; Open source, federated, yours.</p>
     </footer>
 
-    <script>
-        // Scroll-reveal
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(e => {
-                if (e.isIntersecting) {
-                    e.target.classList.add('visible');
-                    observer.unobserve(e.target);
-                }
-            });
-        }, { threshold: 0.15 });
-
-        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-    </script>
 </body>
 </html>

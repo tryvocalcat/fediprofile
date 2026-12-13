@@ -35,6 +35,7 @@ public static class Themes
         new("theme-ocean.css",        "Ocean"),
         new("theme-sunset.css",       "Sunset"),
         new("theme-professional.css", "Professional"),
+        new("theme-business-blue.css", "Business Blue"),
         new("theme-snapgrid.css",     "SnapGrid"),
        
         new("theme-mahodev.css",      "GreenTypo"),

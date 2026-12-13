@@ -22,8 +22,8 @@
 
 <section class="login-shell">
     <div class="login-card">
-        <h1 class="admin-title">Login or Sign Up</h1>
-        <p class="admin-subtitle">Sign in with an account you already have. We never see or store your username or password.</p>
+        <h1 class="admin-title">Sign in or create your profile</h1>
+        <p class="admin-subtitle">Sign in with an existing account. We never receive your provider password.</p>
 
         <div class="login-providers">
             @if (!string.IsNullOrWhiteSpace(_defaultMastodonServer))
@@ -87,8 +87,8 @@
         <hr class="login-divider" />
 
         <a class="login-create-account" href="@_joinMastodonUrl" target="_blank" rel="noopener noreferrer">
-            <span class="login-create-account-title">Create New Account</span>
-            <span class="login-create-account-sub">New here? We'll help you set one up in minutes.</span>
+            <span class="login-create-account-title">Need a Mastodon account?</span>
+            <span class="login-create-account-sub">Find a server and create one if you need it.</span>
         </a>
     </div>
 </section>

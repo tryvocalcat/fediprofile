@@ -56,6 +56,7 @@ public class ActorService
         // Get actor keys for publicKey field
         var (pubKey, privKey) = await db.GetActorKeysAsync();
         var theme = await db.GetUiThemeAsync();
+        var tags = await db.GetProfileTagsAsync();
 
         var links = await db.GetLinksAsync(false);
         // Filter out hidden links and format as HTML attachments
@@ -135,7 +136,8 @@ public class ActorService
             Attachment = attachments.Count > 0 ? attachments : null,
             FediProfile = new FediProfileExtension
             {
-                Theme = theme
+                Theme = theme,
+                Tags = tags.Count > 0 ? tags : null
             }
         };
     }

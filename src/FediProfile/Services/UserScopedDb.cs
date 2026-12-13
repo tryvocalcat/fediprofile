@@ -357,6 +357,14 @@ public class UserScopedDb : LocalDbService
 
     protected override void ApplyPendingMigrations()
     {
+        if (HasUserScope && Path.GetFullPath(DbPath) == Path.GetFullPath(LocalDbService.GetDbPath($"{_domain}_{_userSlug}.db")))
+        {
+            using var connection = GetConnection();
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE IF NOT EXISTS ProfileTags (Tag TEXT NOT NULL PRIMARY KEY);";
+            command.ExecuteNonQuery();
+        }
         try
         {
             using var connection = GetConnection();
@@ -447,7 +455,6 @@ public class UserScopedDb : LocalDbService
                 try { createCmd.ExecuteNonQuery(); } catch { }
             }
 
-<<<<<<< Updated upstream
             // RecentPosts column migration
             var recentPostColumns = GetTableColumns(connection, "RecentPosts");
             if (recentPostColumns.Count > 0 && !recentPostColumns.Contains("MediaUrls"))
@@ -455,7 +462,8 @@ public class UserScopedDb : LocalDbService
                 using var alterCommand = connection.CreateCommand();
                 alterCommand.CommandText = "ALTER TABLE RecentPosts ADD COLUMN MediaUrls TEXT;";
                 try { alterCommand.ExecuteNonQuery(); } catch { }
-=======
+            }
+
             using (var githubCmd = connection.CreateCommand())
             {
                 githubCmd.CommandText = @"
@@ -469,7 +477,12 @@ public class UserScopedDb : LocalDbService
                         NextUtc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (NoteId, Inbox)
                     );";
                 githubCmd.ExecuteNonQuery();
->>>>>>> Stashed changes
+            }
+            if (!GetTableColumns(connection, "GitHubNotes").Contains("SourceType"))
+            {
+                using var sourceType = connection.CreateCommand();
+                sourceType.CommandText = "ALTER TABLE GitHubNotes ADD COLUMN SourceType TEXT NOT NULL DEFAULT 'github';";
+                sourceType.ExecuteNonQuery();
             }
 
             connection.Close();
@@ -1095,11 +1108,94 @@ public class UserScopedDb : LocalDbService
 
     // ===== USER SETTINGS MANAGEMENT =====
 
-    public async Task UpsertSettingsAsync(string? actorUsername = null, string? actorBio = null, 
-        string? actorAvatarUrl = null, string? uiTheme = null, bool? skipReplies = null, bool? showRecentPosts = null)
+    /// <summary>Gets the normalized public tags stored for this profile.</summary>
+    /// <returns>Tags without hash prefixes, sorted alphabetically.</returns>
+    public async Task<IReadOnlyList<string>> GetProfileTagsAsync()
     {
+        if (!HasUserScope || Path.GetFullPath(DbPath) != Path.GetFullPath(LocalDbService.GetDbPath($"{_domain}_{_userSlug}.db")))
+            return Array.Empty<string>();
+
         using var connection = GetConnection();
         await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Tag FROM ProfileTags ORDER BY Tag;";
+        using var reader = await command.ExecuteReaderAsync();
+        var tags = new List<string>();
+        while (await reader.ReadAsync())
+            tags.Add(reader.GetString(0));
+        return tags;
+    }
+
+    public async Task UpsertSettingsAsync(string? actorUsername = null, string? actorBio = null, 
+        string? actorAvatarUrl = null, string? uiTheme = null, bool? skipReplies = null, bool? showRecentPosts = null,
+        string? profileTags = null)
+    {
+        var tags = profileTags == null ? null : ProfileTags.Parse(profileTags);
+        var mirrorProfileDetails = tags != null || actorUsername != null || actorAvatarUrl != null;
+        using var connection = GetConnection();
+        await connection.OpenAsync();
+
+        if (mirrorProfileDetails)
+        {
+            var domainDb = _domainDb ?? new DomainScopedDb(_domain);
+            if (!HasUserScope || Path.GetFullPath(DbPath) == Path.GetFullPath(domainDb.DbPath))
+                throw new InvalidOperationException("Profile details require a user database.");
+
+            using var attach = connection.CreateCommand();
+            attach.CommandText = "ATTACH DATABASE @Path AS domainIndex;";
+            attach.Parameters.AddWithValue("@Path", domainDb.DbPath);
+            await attach.ExecuteNonQueryAsync();
+        }
+        using var transaction = connection.BeginTransaction();
+
+        if (tags != null)
+        {
+            using var check = connection.CreateCommand();
+            check.Transaction = transaction;
+            check.CommandText = "SELECT COUNT(*) FROM domainIndex.Users WHERE Slug = @Slug AND DeletedUtc IS NULL;";
+            check.Parameters.AddWithValue("@Slug", _userSlug);
+            if (Convert.ToInt64(await check.ExecuteScalarAsync()) != 1)
+                throw new InvalidOperationException("Cannot save tags for a missing or deleted profile.");
+
+            using var clear = connection.CreateCommand();
+            clear.Transaction = transaction;
+            clear.CommandText = "DELETE FROM main.ProfileTags; DELETE FROM domainIndex.ProfileTags WHERE UserSlug = @Slug;";
+            clear.Parameters.AddWithValue("@Slug", _userSlug);
+            await clear.ExecuteNonQueryAsync();
+            foreach (var tag in tags)
+            {
+                using var insert = connection.CreateCommand();
+                insert.Transaction = transaction;
+                insert.CommandText = """
+                    INSERT INTO main.ProfileTags (Tag) VALUES (@Tag);
+                    INSERT INTO domainIndex.ProfileTags (UserSlug, Tag, DisplayName, AvatarUrl)
+                    VALUES (@Slug, @Tag,
+                        COALESCE(@DisplayName, (SELECT ActorUsername FROM main.Settings WHERE Id = 1),
+                            (SELECT DisplayName FROM domainIndex.Users WHERE Slug = @Slug AND DeletedUtc IS NULL)),
+                        COALESCE(@AvatarUrl, (SELECT ActorAvatarUrl FROM main.Settings WHERE Id = 1)));
+                    """;
+                insert.Parameters.AddWithValue("@Tag", tag);
+                insert.Parameters.AddWithValue("@Slug", _userSlug);
+                insert.Parameters.AddWithValue("@DisplayName", (object?)actorUsername ?? DBNull.Value);
+                insert.Parameters.AddWithValue("@AvatarUrl", (object?)actorAvatarUrl ?? DBNull.Value);
+                await insert.ExecuteNonQueryAsync();
+            }
+        }
+        else if (mirrorProfileDetails)
+        {
+            using var update = connection.CreateCommand();
+            update.Transaction = transaction;
+            update.CommandText = """
+                UPDATE domainIndex.ProfileTags
+                SET DisplayName = COALESCE(@DisplayName, (SELECT ActorUsername FROM main.Settings WHERE Id = 1)),
+                    AvatarUrl = COALESCE(@AvatarUrl, (SELECT ActorAvatarUrl FROM main.Settings WHERE Id = 1))
+                WHERE UserSlug = @Slug;
+                """;
+            update.Parameters.AddWithValue("@Slug", _userSlug);
+            update.Parameters.AddWithValue("@DisplayName", (object?)actorUsername ?? DBNull.Value);
+            update.Parameters.AddWithValue("@AvatarUrl", (object?)actorAvatarUrl ?? DBNull.Value);
+            await update.ExecuteNonQueryAsync();
+        }
 
         // Build the SET clauses dynamically — only update fields the caller explicitly provided
         var setClauses = new List<string>();
@@ -1114,6 +1210,7 @@ public class UserScopedDb : LocalDbService
         var updateSet = string.Join(",\n                ", setClauses);
 
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $@"
             INSERT INTO Settings (Id, ActorUsername, ActorBio, ActorAvatarUrl, UiTheme, SkipReplies, ShowRecentPosts, CreatedUtc, UpdatedUtc)
             VALUES (1, @InsertActorUsername, @InsertActorBio, @InsertActorAvatarUrl, @InsertUiTheme, @InsertSkipReplies, @InsertShowRecentPosts, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
@@ -1138,5 +1235,6 @@ public class UserScopedDb : LocalDbService
         if (showRecentPosts != null) command.Parameters.AddWithValue("@ShowRecentPosts", showRecentPosts.Value ? 1 : 0);
 
         await command.ExecuteNonQueryAsync();
+        transaction.Commit();
     }
 }

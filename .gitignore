@@ -1,5 +1,6 @@
 **/*.db
 deploy*.sh
+!deploy.sh
 src/FediProfile/App_Data/*
 **/.azure
 **/wwwroot/uploads

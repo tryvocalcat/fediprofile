@@ -7,6 +7,7 @@
 @inject IHttpContextAccessor HttpContextAccessor
 
 <div class="app-shell">
+    <a class="skip-link" href="#admin-content">Skip to content</a>
     <header class="topbar">
         <div class="topbar-inner">
             <a class="brand" href="/admin/">
@@ -16,9 +17,13 @@
                 }
                 else
                 {
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 5H5v14h3M16 5h3v14h-3M8 12h8M12 8v8"/></svg>
+                    </span>
                     <span class="brand-name">@_instanceName</span>
                 }
             </a>
+            <span class="workspace-label">Your workspace</span>
             <nav class="topbar-nav" aria-label="Admin navigation">
                 @foreach (var item in _navbarItems)
                 {
@@ -48,13 +53,13 @@
                     <span class="topbar-nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                     </span>
-                    <span>Logout</span>
+                    <span>Sign out</span>
                 </a>
             </nav>
         </div>
     </header>
 
-    <main class="page">
+    <main class="page" id="admin-content" tabindex="-1">
         @Body
     </main>
 </div>

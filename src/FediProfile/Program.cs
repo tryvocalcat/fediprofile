@@ -29,6 +29,11 @@ builder.Services.AddHttpClient("github-feed", client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd("FediProfile/1.0");
     client.Timeout = TimeSpan.FromSeconds(30);
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHttpClient("public-feed", client =>
+{
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("FediProfile/1.0");
+    client.Timeout = TimeSpan.FromSeconds(30);
+}).ConfigurePrimaryHttpMessageHandler(ActorHelper.CreatePublicInboxHandler);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddServerSideBlazor();
@@ -60,13 +65,10 @@ builder.Services.AddSingleton<ActorService>();
 builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<AnnounceService>();
 builder.Services.AddSingleton<ProfileHtmlService>();
-<<<<<<< Updated upstream
 builder.Services.AddSingleton<LandingPageService>();
 builder.Services.AddScoped<JoinMastonService>();
-=======
 builder.Services.AddSingleton<IGitHubActivitySender, SignedGitHubActivitySender>();
 builder.Services.AddSingleton<GitHubActivityService>();
->>>>>>> Stashed changes
 
 // Register job processing services
 builder.Services.AddScoped<JobProcessor>();
@@ -447,6 +449,48 @@ app.MapGet("/", async (HttpRequest request, HttpResponse response, IWebHostEnvir
     await response.WriteAsync(cached.Content);
 });
 
+app.MapGet("/tags/", (IWebHostEnvironment env) =>
+{
+    var pagePath = Path.Combine(env.WebRootPath, "tags.html");
+    return File.Exists(pagePath) ? Results.File(pagePath, "text/html") : NotFoundPage(env);
+});
+
+app.MapGet("/api/tags/{tag}", async (string tag, int? offset, HttpRequest request, LocalDbFactory factory) =>
+{
+    IReadOnlyList<string> parsedTags;
+    try
+    {
+        parsedTags = ProfileTags.Parse(tag);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+
+    if (parsedTags.Count != 1)
+        return Results.BadRequest(new { error = "Search for exactly one tag." });
+
+    var currentOffset = offset ?? 0;
+    if (currentOffset is < 0 or > 1_000_000)
+        return Results.BadRequest(new { error = "Offset must be between 0 and 1,000,000." });
+
+    const int pageSize = 30;
+    var domain = request.Host.Host;
+    if (request.Host.Port is int port && port is not (80 or 443))
+        domain = $"{domain}:{port}";
+
+    var matches = await factory.GetInstance(domain).GetProfilesByTagAsync(parsedTags[0], currentOffset, pageSize + 1);
+    var hasMore = matches.Count > pageSize;
+    var profiles = matches.Take(pageSize).Select(profile => new
+    {
+        profile.Slug,
+        profile.DisplayName,
+        profile.AvatarUrl,
+        Url = $"{request.Scheme}://{request.Host}/{Uri.EscapeDataString(profile.Slug)}"
+    });
+    return Results.Ok(new { tag = parsedTags[0], profiles, hasMore, nextOffset = hasMore ? currentOffset + pageSize : (int?)null });
+});
+
 // Map ActivityPub actor endpoint: /{user} or /{user}/ 
 app.MapGet("/{userSlug}", async (HttpRequest request, string userSlug, LocalDbFactory factory, ActorService actorService, IWebHostEnvironment env) =>
 {
@@ -620,6 +664,7 @@ app.MapGet("/{userSlug}/recent-posts", async (UserScopedDb db) =>
 
     var posts = await db.GetRecentPostsAsync();
     var result = posts.Select(p => new {
+        p.NoteId,
         p.Content,
         p.Summary,
         p.Url,
@@ -775,7 +820,7 @@ app.MapGet("/{userSlug}/github/{id}/activity", async (HttpRequest request, strin
     if (await factory.GetInstance(request.Host.Host).GetUserBySlugAsync(userSlug) == null)
         return Results.NotFound();
     var note = await GitHubActivityService.GetNoteAsync(factory.GetInstance(request.Host.Host, userSlug), id);
-    if (note == null)
+    if (note?.SourceType != "github")
         return Results.NotFound();
     var actorId = $"{request.Scheme}://{request.Host}/{userSlug}";
     return Results.Json(GitHubActivityService.CreateActivity(actorId, note), contentType: "application/activity+json");
@@ -786,11 +831,37 @@ app.MapGet("/{userSlug}/github/{id}", async (HttpRequest request, string userSlu
     if (await factory.GetInstance(request.Host.Host).GetUserBySlugAsync(userSlug) == null)
         return Results.NotFound();
     var note = await GitHubActivityService.GetNoteAsync(factory.GetInstance(request.Host.Host, userSlug), id);
-    if (note == null)
+    if (note?.SourceType != "github")
         return Results.NotFound();
     if (!ActivityPubHelper.IsActivityPubRequest(request.Headers.Accept.ToString()))
         return Results.Redirect(note.SourceUrl);
 
+    var actorId = $"{request.Scheme}://{request.Host}/{userSlug}";
+    var result = GitHubActivityService.CreateNote(actorId, note);
+    result["@context"] = "https://www.w3.org/ns/activitystreams";
+    return Results.Json(result, contentType: "application/activity+json");
+});
+
+app.MapGet("/{userSlug}/feed/{id}/activity", async (HttpRequest request, string userSlug, string id, LocalDbFactory factory) =>
+{
+    if (await factory.GetInstance(request.Host.Host).GetUserBySlugAsync(userSlug) == null)
+        return Results.NotFound();
+    var note = await GitHubActivityService.GetNoteAsync(factory.GetInstance(request.Host.Host, userSlug), id);
+    if (note?.SourceType != "feed")
+        return Results.NotFound();
+    var actorId = $"{request.Scheme}://{request.Host}/{userSlug}";
+    return Results.Json(GitHubActivityService.CreateActivity(actorId, note), contentType: "application/activity+json");
+});
+
+app.MapGet("/{userSlug}/feed/{id}", async (HttpRequest request, string userSlug, string id, LocalDbFactory factory) =>
+{
+    if (await factory.GetInstance(request.Host.Host).GetUserBySlugAsync(userSlug) == null)
+        return Results.NotFound();
+    var note = await GitHubActivityService.GetNoteAsync(factory.GetInstance(request.Host.Host, userSlug), id);
+    if (note?.SourceType != "feed")
+        return Results.NotFound();
+    if (!ActivityPubHelper.IsActivityPubRequest(request.Headers.Accept.ToString()))
+        return Results.Redirect(note.SourceUrl);
     var actorId = $"{request.Scheme}://{request.Host}/{userSlug}";
     var result = GitHubActivityService.CreateNote(actorId, note);
     result["@context"] = "https://www.w3.org/ns/activitystreams";

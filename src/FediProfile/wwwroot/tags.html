@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Find public FediProfile profiles by hashtag." />
+    <meta name="theme-color" content="#f3f7fc" />
+    <title>Explore profiles by tag - FediProfile</title>
+    <link rel="stylesheet" href="/assets/tags.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="FediProfile home">
+        <span class="brand-mark" aria-hidden="true">f</span>
+        FediProfile
+      </a>
+      <a class="header-link" href="/login">Create a profile <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main class="search-page">
+      <section class="search-intro" aria-labelledby="page-title">
+        <p class="eyebrow"><span aria-hidden="true">✳</span> Open social discovery</p>
+        <h1 id="page-title">Find your people.</h1>
+        <p class="intro-copy">Explore public profiles by the topics and interests they share.</p>
+
+        <form id="tag-search" class="search-form">
+          <label for="tag-input">Search profiles by tag</label>
+          <div class="search-control">
+            <span class="hash-mark" aria-hidden="true">#</span>
+            <input id="tag-input" name="tag" type="search" maxlength="60" autocomplete="off" placeholder="fediverse" aria-describedby="tag-help" />
+            <button type="submit"><span>Find profiles</span><span aria-hidden="true">→</span></button>
+          </div>
+          <p id="tag-help">Try a topic such as fediverse, design, or photography.</p>
+        </form>
+      </section>
+
+      <section class="results" aria-labelledby="results-title">
+        <div class="results-heading">
+          <div>
+            <p class="eyebrow">Community directory</p>
+            <h2 id="results-title">Explore profiles</h2>
+          </div>
+          <span id="result-count" class="result-count" aria-live="polite"></span>
+        </div>
+        <p id="search-status" class="search-status" role="status">Choose a tag to find profiles.</p>
+        <ul id="profile-list" class="profile-list"></ul>
+        <button id="load-more" class="load-more" type="button" hidden>Load more profiles</button>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="footer-brand" href="/">FediProfile</a>
+      <span>Profiles connected by the open social web.</span>
+      <a href="/login">Make your profile <span aria-hidden="true">→</span></a>
+    </footer>
+    <script src="/assets/tags.js" defer></script>
+  </body>
+</html>

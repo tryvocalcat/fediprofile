@@ -1,6 +1,6 @@
 namespace FediProfile.Services;
 
-/// <summary>Periodically imports enabled GitHub feeds and retries delivery.</summary>
+/// <summary>Periodically imports enabled GitHub and public feeds and retries delivery.</summary>
 public sealed class GitHubActivityWorker(
     IConfiguration configuration,
     LocalDbFactory factory,
@@ -30,15 +30,19 @@ public sealed class GitHubActivityWorker(
                             var db = factory.GetInstance(domain, user.Slug);
                             var actorId = $"{(domain.Equals("localhost", StringComparison.OrdinalIgnoreCase) ? "http" : "https")}://{fullDomain}/{user.Slug}";
                             var links = await db.GetAutoBoostLinksAsync();
-                            foreach (var link in links.Where(link => GitHubActivityService.TryGetUsername(link.Url, out _)))
+                            foreach (var link in links.Where(link => GitHubActivityService.IsFeed(link.Icon) ||
+                                GitHubActivityService.TryGetUsername(link.Url, out _)))
                             {
                                 try
                                 {
-                                    await activityService.ImportAsync(db, link, actorId, stoppingToken);
+                                    if (GitHubActivityService.IsFeed(link.Icon))
+                                        await activityService.ImportFeedAsync(db, link, actorId, stoppingToken);
+                                    else
+                                        await activityService.ImportAsync(db, link, actorId, stoppingToken);
                                 }
                                 catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                                 {
-                                    logger.LogWarning(ex, "Failed to import GitHub link {LinkId} for {Actor}", link.Id, actorId);
+                                    logger.LogWarning(ex, "Failed to import activity link {LinkId} for {Actor}", link.Id, actorId);
                                 }
                             }
                             await activityService.DeliverAsync(db, actorId, stoppingToken);

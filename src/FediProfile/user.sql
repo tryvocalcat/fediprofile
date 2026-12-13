@@ -5,6 +5,10 @@
 -- ==============================================================================
 -- Links table: User's profile links displayed in their profile
 
+CREATE TABLE IF NOT EXISTS ProfileTags (
+    Tag TEXT NOT NULL PRIMARY KEY
+);
+
 CREATE TABLE IF NOT EXISTS Links (
     Id INTEGER PRIMARY KEY AUTOINCREMENT,
     Name TEXT NOT NULL,

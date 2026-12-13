@@ -199,6 +199,54 @@ public class DomainScopedDb : LocalDbService
 
     protected override void ApplyPendingMigrations()
     {
+        using (var connection = GetConnection())
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE IF NOT EXISTS ProfileTags (
+                    UserSlug TEXT NOT NULL COLLATE NOCASE,
+                    Tag TEXT NOT NULL,
+                    DisplayName TEXT,
+                    AvatarUrl TEXT,
+                    PRIMARY KEY (UserSlug, Tag)
+                );
+                CREATE INDEX IF NOT EXISTS IX_ProfileTags_Tag ON ProfileTags(Tag, UserSlug);
+                CREATE TRIGGER IF NOT EXISTS ProfileTags_UserDeleted
+                AFTER DELETE ON Users
+                BEGIN
+                    DELETE FROM ProfileTags WHERE UserSlug = OLD.Slug;
+                END;
+                CREATE TRIGGER IF NOT EXISTS ProfileTags_UserSoftDeleted
+                AFTER UPDATE OF DeletedUtc ON Users WHEN NEW.DeletedUtc IS NOT NULL
+                BEGIN
+                    DELETE FROM ProfileTags WHERE UserSlug = NEW.Slug;
+                END;
+                """;
+            command.ExecuteNonQuery();
+        }
+        try
+        {
+            using var connection = GetConnection();
+            connection.Open();
+            if (!GetTableColumns(connection, "ProfileTags").Contains("DisplayName"))
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "ALTER TABLE ProfileTags ADD COLUMN DisplayName TEXT;";
+                command.ExecuteNonQuery();
+            }
+            if (!GetTableColumns(connection, "ProfileTags").Contains("AvatarUrl"))
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "ALTER TABLE ProfileTags ADD COLUMN AvatarUrl TEXT;";
+                command.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Warning] Error migrating profile tag display names: {ex.Message}");
+        }
+
         try
         {
             using var connection = GetConnection();
@@ -334,6 +382,21 @@ public class DomainScopedDb : LocalDbService
             // Ensure the Following index table exists
             EnsureFollowingTable();
 
+            using (var ensureVerifiedUris = connection.CreateCommand())
+            {
+                ensureVerifiedUris.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS VerifiedUris (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        UserSlug TEXT NOT NULL COLLATE NOCASE,
+                        Uri TEXT NOT NULL,
+                        VerifiedUtc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE (UserSlug, Uri)
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_VerifiedUris_UserSlug ON VerifiedUris(UserSlug);
+                ";
+                ensureVerifiedUris.ExecuteNonQuery();
+            }
+
             // Ensure Jobs and JobLogs tables exist
             EnsureJobsTables();
 
@@ -437,19 +500,23 @@ public class DomainScopedDb : LocalDbService
         return users;
     }
 
-    public async Task<List<(int Id, string Slug, string? DisplayName, string CreatedUtc, bool IsAdmin)>> GetAllUsersWithAdminAsync()
+    /// <summary>Gets active users with domain-indexed following and verified URI counts.</summary>
+    /// <returns>The active users and their domain-level statistics.</returns>
+    public async Task<List<(int Id, string Slug, string? DisplayName, string CreatedUtc, string UpdatedUtc, bool IsAdmin, long FollowingCount, long VerifiedUriCount)>> GetAllUsersWithAdminAsync()
     {
-        var users = new List<(int, string, string?, string, bool)>();
+        var users = new List<(int, string, string?, string, string, bool, long, long)>();
 
         using var connection = GetConnection();
         await connection.OpenAsync();
 
         using var command = connection.CreateCommand();
         command.CommandText = @"
-            SELECT Id, Slug, DisplayName, CreatedUtc, IsAdmin
-            FROM Users
-            WHERE DeletedUtc IS NULL
-            ORDER BY CreatedUtc DESC
+            SELECT u.Id, u.Slug, u.DisplayName, u.CreatedUtc, u.UpdatedUtc, u.IsAdmin,
+                   (SELECT COUNT(*) FROM Following f WHERE f.UserSlug = u.Slug),
+                   (SELECT COUNT(*) FROM VerifiedUris v WHERE v.UserSlug = u.Slug)
+            FROM Users u
+            WHERE u.DeletedUtc IS NULL
+            ORDER BY u.CreatedUtc DESC
         ";
 
         using var reader = await command.ExecuteReaderAsync();
@@ -459,8 +526,9 @@ public class DomainScopedDb : LocalDbService
             var slug = reader.GetString(1);
             var displayName = reader.IsDBNull(2) ? null : reader.GetString(2);
             var createdUtc = reader.GetString(3);
-            var isAdmin = !reader.IsDBNull(4) && reader.GetInt64(4) == 1;
-            users.Add((id, slug, displayName, createdUtc, isAdmin));
+            var updatedUtc = reader.GetString(4);
+            var isAdmin = !reader.IsDBNull(5) && reader.GetInt64(5) == 1;
+            users.Add((id, slug, displayName, createdUtc, updatedUtc, isAdmin, reader.GetInt64(6), reader.GetInt64(7)));
         }
 
         return users;
@@ -495,6 +563,45 @@ public class DomainScopedDb : LocalDbService
         }
 
         return null;
+    }
+
+    /// <summary>Finds active profiles matching one normalized public tag.</summary>
+    /// <param name="tag">One hashtag, with or without a leading hash.</param>
+    /// <param name="offset">Number of matches to skip.</param>
+    /// <param name="limit">Maximum number of matches to return.</param>
+    /// <returns>Matching profile slugs, public display names, and avatar URLs, ordered for pagination.</returns>
+    public async Task<List<(string Slug, string DisplayName, string? AvatarUrl)>> GetProfilesByTagAsync(string tag, int offset, int limit)
+    {
+        var parsedTags = ProfileTags.Parse(tag);
+        if (parsedTags.Count != 1)
+            throw new ArgumentException("Search for exactly one tag.", nameof(tag));
+        if (offset < 0)
+            throw new ArgumentOutOfRangeException(nameof(offset));
+        if (limit is < 1 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(limit));
+
+        using var connection = GetConnection();
+        await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT u.Slug,
+                   COALESCE(NULLIF(TRIM(pt.DisplayName), ''), NULLIF(TRIM(u.DisplayName), ''), '@' || u.Slug),
+                   NULLIF(TRIM(pt.AvatarUrl), '')
+            FROM ProfileTags pt
+            JOIN Users u ON u.Slug = pt.UserSlug COLLATE NOCASE
+            WHERE pt.Tag = @Tag AND u.DeletedUtc IS NULL
+            ORDER BY LOWER(COALESCE(NULLIF(TRIM(pt.DisplayName), ''), NULLIF(TRIM(u.DisplayName), ''), u.Slug)),
+                     u.Slug COLLATE NOCASE
+            LIMIT @Limit OFFSET @Offset;
+            """;
+        command.Parameters.AddWithValue("@Tag", parsedTags[0]);
+        command.Parameters.AddWithValue("@Limit", limit);
+        command.Parameters.AddWithValue("@Offset", offset);
+        using var reader = await command.ExecuteReaderAsync();
+        var profiles = new List<(string, string, string?)>();
+        while (await reader.ReadAsync())
+            profiles.Add((reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
+        return profiles;
     }
 
     public async Task<int> GetActiveUserCountAsync()
@@ -1374,6 +1481,20 @@ public class DomainScopedDb : LocalDbService
                         
                         using var doc = JsonDocument.Parse(jsonContent);
                         var root = doc.RootElement;
+
+                        if (!userDbExisted)
+                        {
+                            try
+                            {
+                                var importedTags = ProfileTags.FromActivityPub(root);
+                                if (importedTags.Count > 0)
+                                    await userDb.UpsertSettingsAsync(profileTags: string.Join(" ", importedTags));
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine($"[Warning] Failed to import profile hashtags for '{userSlug}': {ex.Message}");
+                            }
+                        }
 
                         // --- Store verified URIs from actor "id" and "url" ---
                         try

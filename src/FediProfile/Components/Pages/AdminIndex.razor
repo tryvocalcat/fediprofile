@@ -22,25 +22,33 @@
 @inject NavigationManager Navigation
 @inject ProfileHtmlService ProfileHtml
 @inject ActorService ActorService
+@inject GitHubActivityService FeedActivityService
 @inject IJSRuntime JS
 
 <section class="admin-shell">
     <header class="admin-header">
         <div>
-            <h1 class="admin-title">Profile Dashboard</h1>
+            <p class="admin-eyebrow">Your workspace <span aria-hidden="true">/</span> Profile</p>
+            <h1 class="admin-title">Your profile, connected.</h1>
             @if (_impersonating)
             {
                 <p class="admin-subtitle" style="color:#e67e22;font-weight:600;">Impersonating: @_currentUserSlug</p>
             }
             else
             {
-                <p class="admin-subtitle">Manage your public profile, links, bio, and badges.</p>
+                <p class="admin-subtitle">One home for your links, your work, and everything that makes you, you.</p>
             }
         </div>
-        <div style="display:flex;gap:0.5rem;align-items:center">
+        <div class="admin-header-actions">
             @if (_impersonating)
             {
                 <a href="/admin/" class="button button-ghost">Stop Impersonating</a>
+            }
+            @if (_isAuthorized && !string.IsNullOrEmpty(_currentUserSlug))
+            {
+                <a href="/@_currentUserSlug" target="_blank" rel="noopener" class="button button-ghost">
+                    View public profile <span aria-hidden="true">&#8599;</span>
+                </a>
             }
         </div>
        
@@ -60,38 +68,51 @@
 
     @if (_isAuthorized && !string.IsNullOrEmpty(_currentUserSlug))
     {
-        <div class="admin-section">
-            <div class="admin-section-nav">
-                <button class="admin-section-tab @(_activeAdminTab == "profile" ? "is-active" : "")" @onclick='() => SetAdminTab("profile")'>Profile</button>
+        <div class="admin-workspace">
+            <nav class="admin-section-nav" aria-label="Profile sections">
+                <p class="nav-group-label">Manage profile</p>
+                <button class="admin-section-tab @(_activeAdminTab == "profile" ? "is-active" : "")" aria-pressed="@(_activeAdminTab == "profile" ? "true" : "false")" aria-controls="profile-section" @onclick='() => SetAdminTab("profile")'><span class="nav-symbol" aria-hidden="true">&#9672;</span> Profile &amp; links</button>
                 @if (!_hideFollowersTab)
                 {
-                    <button class="admin-section-tab @(_activeAdminTab == "followers" ? "is-active" : "")" @onclick='() => SetAdminTab("followers")'>Followers</button>
+                    <button class="admin-section-tab @(_activeAdminTab == "followers" ? "is-active" : "")" aria-pressed="@(_activeAdminTab == "followers" ? "true" : "false")" aria-controls="profile-section" @onclick='() => SetAdminTab("followers")'><span class="nav-symbol" aria-hidden="true">&#9825;</span> Followers <span class="nav-count">@_followerCount</span></button>
                 }
-                <button class="admin-section-tab @(_activeAdminTab == "badges" ? "is-active" : "")" @onclick='() => SetAdminTab("badges")'>Badges</button>
+                <button class="admin-section-tab @(_activeAdminTab == "badges" ? "is-active" : "")" aria-pressed="@(_activeAdminTab == "badges" ? "true" : "false")" aria-controls="profile-section" @onclick='() => SetAdminTab("badges")'><span class="nav-symbol" aria-hidden="true">&#9734;</span> Badges <span class="nav-count">@(_receivedBadges?.Count ?? 0)</span></button>
                 @if (!_hideRecentPostsTab)
                 {
-                    <button class="admin-section-tab @(_activeAdminTab == "activity" ? "is-active" : "")" @onclick='() => SetAdminTab("activity")'>Recent Posts</button>
+                    <button class="admin-section-tab @(_activeAdminTab == "activity" ? "is-active" : "")" aria-pressed="@(_activeAdminTab == "activity" ? "true" : "false")" aria-controls="profile-section" @onclick='() => SetAdminTab("activity")'><span class="nav-symbol" aria-hidden="true">&#8801;</span> Recent posts</button>
                 }
                 @if (!_hideSettingsTab)
                 {
-                    <button class="admin-section-tab @(_activeAdminTab == "settings" ? "is-active" : "")" @onclick='() => SetAdminTab("settings")'>Settings</button>
+                    <button class="admin-section-tab @(_activeAdminTab == "settings" ? "is-active" : "")" aria-pressed="@(_activeAdminTab == "settings" ? "true" : "false")" aria-controls="profile-section" @onclick='() => SetAdminTab("settings")'><span class="nav-symbol" aria-hidden="true">&#9881;</span> Preferences</button>
                 }
-                <button class="admin-section-tab @(_activeAdminTab == "danger" ? "is-active" : "")" @onclick='() => SetAdminTab("danger")'>Danger Zone</button>
-            </div>
+                <button class="admin-section-tab nav-danger @(_activeAdminTab == "danger" ? "is-active" : "")" aria-pressed="@(_activeAdminTab == "danger" ? "true" : "false")" aria-controls="profile-section" @onclick='() => SetAdminTab("danger")'><span class="nav-symbol" aria-hidden="true">&#8854;</span> Account</button>
+                @if (_isRootUser)
+                {
+                    <div class="nav-divider"></div>
+                    <p class="nav-group-label">Instance owner</p>
+                    <a class="admin-section-tab" href="/admin/root"><span class="nav-symbol" aria-hidden="true">&#9638;</span> Instance settings <span class="nav-count" aria-hidden="true">&#8599;</span></a>
+                }
+                <div class="nav-profile">
+                    <span class="nav-profile-avatar" aria-hidden="true">@(_currentUserSlug[..1].ToUpperInvariant())</span>
+                    <div><strong>@@@_currentUserSlug</strong><span>Your profile workspace</span></div>
+                </div>
+            </nav>
 
+            <div class="admin-main" id="profile-section">
             @if (_activeAdminTab == "profile")
             {
-                <div class="dashboard-panel">
+                <div class="profile-workspace">
                     <!-- Profile Editor (WYSIWYG) -->
                     <article class="pe-card">
                 @if (!string.IsNullOrEmpty(_profileMessage))
                 {
-                    <div class="alert @(_profileIsError ? "alert-error" : "alert-success")">
+                    <div role="@(_profileIsError ? "alert" : "status")" class="alert @(_profileIsError ? "alert-error" : "alert-success")">
                         @_profileMessage
                     </div>
                 }
 
                 <div class="pe-toolbar">
+                    <div class="editor-heading"><h2>Profile &amp; links</h2><p class="muted">Make a great first impression.</p></div>
                     @if (_availableThemes.Count > 1)
                     {
                         <div class="pe-toolbar-field">
@@ -114,22 +135,7 @@
                         </div>
                     }
                     <div class="pe-toolbar-actions">
-                        @if (_integrationRef != null)
-                        {
-                            <button class="button button-success button-small" @onclick="CopyProfileUrl">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-                                Copy URL
-                            </button>
-                            @if (_copied)
-                            {
-                                <span class="muted" style="font-size:0.8rem;align-self:center;">Copied!</span>
-                            }
-                        }
-                        <a href="/@_currentUserSlug" target="_blank" rel="noopener" class="button button-ghost button-small" aria-label="Preview your public profile (opens in a new tab)">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                            Preview
-                        </a>
-                        <button class="button button-primary" @onclick="SaveProfile" disabled="@_isProcessing" aria-busy="@_isProcessing">
+                        <button class="button button-primary" @onclick="SaveProfile" disabled="@_isProcessing" aria-busy="@(_isProcessing ? "true" : "false")">
                             @if (_isProcessing)
                             {
                                 <span>Saving…</span>
@@ -161,24 +167,47 @@
                         }
                     </div>
                     <div class="pe-avatar-controls">
-                        <input type="text" @bind="_profileAvatarUrl" placeholder="Avatar image URL..." class="form-control" />
+                        <label for="profile-avatar" class="field-label">Profile photo</label>
+                        <p class="muted">A familiar face helps people find you.</p>
+                        <input id="profile-avatar" type="url" @bind="_profileAvatarUrl" placeholder="Paste an image URL" class="form-control" />
                         <label class="pe-upload-label">
-                            📷 Upload
-                            <InputFile OnChange="HandleAvatarUpload" accept="image/*" style="display:none" />
+                            Upload photo
+                            <InputFile OnChange="HandleAvatarUpload" accept="image/*" aria-label="Upload profile photo" />
                         </label>
                     </div>
                 </div>
 
                 <!-- Display Name -->
-                <input type="text" @bind="_profileDisplayName" class="pe-name-input" placeholder="Display Name" />
+                <div class="form-group">
+                    <label for="profile-name">Display name</label>
+                    <input id="profile-name" type="text" @bind="_profileDisplayName" class="pe-name-input" placeholder="How should people know you?" />
+                </div>
 
                 <!-- Bio -->
-                <textarea @bind="_profileBio" class="pe-bio-input" rows="2" placeholder="A short bio description ..."></textarea>
+                <div class="form-group">
+                    <label for="profile-bio">About you</label>
+                    <textarea id="profile-bio" @bind="_profileBio" class="pe-bio-input" rows="3" placeholder="A little about you and what you do." aria-describedby="profile-bio-help"></textarea>
+                    <small id="profile-bio-help">Keep it short, personal, and unmistakably you.</small>
+                </div>
 
-                
+                <div class="form-group">
+                    <label for="profile-tags">Tags</label>
+                    <input id="profile-tags" type="text" @bind="_profileTags" placeholder="#design #opensource #photography" aria-describedby="profile-tags-help" />
+                    <small id="profile-tags-help">Public on your profile. Separate tags with spaces or commas. Up to 10 tags, 30 characters each; letters, numbers, and underscores only. Saved with your profile.</small>
+                </div>
 
                 <!-- Links -->
                 <div class="pe-links">
+                    <div class="section-heading">
+                        <div><h2>Your links <span class="section-count">@(_editableLinks?.Count ?? 0)</span></h2><p class="muted">Bring your corner of the internet together.</p></div>
+                    </div>
+                    @if (_editableLinks == null || _editableLinks.Count == 0)
+                    {
+                        <div class="admin-empty-state">
+                            <strong>Your next connection starts here.</strong>
+                            <p>Add your website, social accounts, or a favorite project below.</p>
+                        </div>
+                    }
                     @if (_editableLinks != null)
                     {
                         @foreach (var group in GetGroupedLinks())
@@ -202,7 +231,7 @@
                                         </div>
 
                                         <!-- Icon -->
-                                        <div class="@(link.IsEditing ? "pe-link-icon-btn" : "pe-link-icon-static")" @onclick="() => { if (link.IsEditing) ToggleLinkIconGrid(link); else ToggleEditLink(link); }" title="@(link.IsEditing ? "Change icon" : "")">
+                                        <button type="button" class="pe-link-icon-btn" @onclick="() => { if (link.IsEditing) ToggleLinkIconGrid(link); else ToggleEditLink(link); }" aria-label="@(link.IsEditing ? "Change icon for " + link.Name : "Edit " + link.Name)">
                                             @if (!string.IsNullOrWhiteSpace(link.Icon))
                                             {
                                                 <img src="@link.Icon" alt="" />
@@ -214,17 +243,17 @@
                                                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
                                                 </svg>
                                             }
-                                        </div>
+                                        </button>
 
                                         <!-- Name -->
-                                        <div class="pe-link-name" @onclick="() => { if (!link.IsEditing) ToggleEditLink(link); }">
+                                        <div class="pe-link-name">
                                             @if (link.IsEditing)
                                             {
-                                                <input type="text" @bind="link.Name" class="pe-link-name-input" placeholder="Link name" />
+                                                <input type="text" @bind="link.Name" class="pe-link-name-input" placeholder="Link name" aria-label="Link name" />
                                             }
                                             else
                                             {
-                                                <span>@link.Name</span>
+                                                <button type="button" @onclick="() => ToggleEditLink(link)" aria-label="Edit @link.Name">@link.Name</button>
                                                 @if (!string.IsNullOrWhiteSpace(link.Description))
                                                 {
                                                     <span class="pe-link-desc">@link.Description</span>
@@ -233,16 +262,16 @@
                                         </div>
 
                                         <!-- Toggles -->
-                                        @if (link.IsActivityPub || GitHubActivityService.TryGetUsername(link.Url, out _))
+                                        @if (link.IsActivityPub || GitHubActivityService.IsFeed(link.Icon) || GitHubActivityService.TryGetUsername(link.Url, out _))
                                         {
                                             <label class="pe-toggle" title="@(link.AutoBoost ? "AutoBoost ON" : "AutoBoost OFF")">
-                                                <input type="checkbox" checked="@link.AutoBoost" @onchange="() => ToggleAutoBoost(link)" />
-                                                <span class="pe-toggle-badge @(link.AutoBoost ? "pe-toggle-on" : "")">BOOSTED</span>
+                                                <input type="checkbox" checked="@link.AutoBoost" @onchange="() => ToggleAutoBoost(link)" aria-label="AutoBoost @link.Name" />
+                                                <span class="pe-toggle-badge @(link.AutoBoost ? "pe-toggle-on" : "")">@(link.AutoBoost ? "AutoBoost on" : "AutoBoost off")</span>
                                             </label>
                                         }
                                         <label class="pe-toggle" title="@(link.Hidden ? "Hidden" : "Visible")">
-                                            <input type="checkbox" checked="@link.Hidden" @onchange="() => ToggleHidden(link)" />
-                                            <span class="pe-toggle-badge pe-toggle-hidden @(link.Hidden ? "pe-toggle-on" : "")">HIDDEN</span>
+                                            <input type="checkbox" checked="@link.Hidden" @onchange="() => ToggleHidden(link)" aria-label="Hide @link.Name from profile" />
+                                            <span class="pe-toggle-badge pe-toggle-hidden @(link.Hidden ? "pe-toggle-on" : "")">@(link.Hidden ? "Hidden" : "Visible")</span>
                                         </label>
 
                                         <!-- Actions -->
@@ -258,38 +287,40 @@
                                     @if (link.IconGridOpen)
                                     {
                                         <div class="pe-icon-grid">
-                                            <div class="pe-icon-grid-item @(string.IsNullOrEmpty(link.SelectedIconKey) ? "pe-icon-selected" : "")"
+                                            <button type="button" class="pe-icon-grid-item @(string.IsNullOrEmpty(link.SelectedIconKey) ? "pe-icon-selected" : "")"
+                                                 aria-pressed="@(string.IsNullOrEmpty(link.SelectedIconKey) ? "true" : "false")"
                                                  @onclick="() => SelectLinkIcon(link, null)">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
                                                     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
                                                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
                                                 </svg>
                                                 <small>None</small>
-                                            </div>
+                                            </button>
                                             @foreach (var icon in _platformIcons)
                                             {
-                                                <div class="pe-icon-grid-item @(link.SelectedIconKey == icon.Key ? "pe-icon-selected" : "")"
+                                                <button type="button" class="pe-icon-grid-item @(link.SelectedIconKey == icon.Key ? "pe-icon-selected" : "")"
+                                                     aria-pressed="@(link.SelectedIconKey == icon.Key ? "true" : "false")"
                                                      @onclick="() => SelectLinkIcon(link, icon.Key)">
                                                     <img src="/assets/icons/@(icon.Key).svg" alt="" />
                                                     <small>@icon.Value.Name</small>
-                                                </div>
+                                                </button>
                                             }
-                                            <div class="pe-icon-grid-item @(link.SelectedIconKey == "__favicon__" ? "pe-icon-selected" : "")"
+                                            <button type="button" class="pe-icon-grid-item @(link.SelectedIconKey == "__favicon__" ? "pe-icon-selected" : "")"
                                                  @onclick="() => FetchFaviconForLink(link)"
                                                  title="Fetch favicon from link URL">
                                                 <span style="font-size:1.4rem">📎</span>
                                                 <small>Favicon</small>
-                                            </div>
-                                            <div class="pe-icon-grid-item @(link.SelectedIconKey == "__custom__" ? "pe-icon-selected" : "")"
+                                            </button>
+                                            <button type="button" class="pe-icon-grid-item @(link.SelectedIconKey == "__custom__" ? "pe-icon-selected" : "")"
                                                  @onclick='() => SelectLinkIcon(link, "__custom__")'>
                                                 <span style="font-size:1.4rem">🌐</span>
                                                 <small>Custom</small>
-                                            </div>
+                                            </button>
                                             @if (link.SelectedIconKey == "__custom__" || link.SelectedIconKey == "__favicon__")
                                             {
                                                 <div class="pe-icon-grid-custom">
                                                     <input type="text" @bind="link.CustomIconUrl" @bind:after="() => ApplyCustomIcon(link)"
-                                                           placeholder="https://example.com/icon.svg" class="form-control" />
+                                                           placeholder="https://example.com/icon.svg" class="form-control" aria-label="Custom icon URL" />
                                                 </div>
                                             }
                                         </div>
@@ -300,8 +331,12 @@
                                     {
                                         <div class="pe-link-edit-fields">
                                             <div class="form-group">
-                                                <label>URL</label>
-                                                <input type="text" @bind="link.Url" placeholder="https://example.com" class="form-control" />
+                                                <label for="link-url-@link.Id">URL</label>
+                                                <input id="link-url-@link.Id" type="text" @bind="link.Url" placeholder="https://example.com" class="form-control" />
+                                                @if (GitHubActivityService.IsFeed(link.Icon))
+                                                {
+                                                    <small>Enter the direct public HTTPS RSS or Atom feed URL.</small>
+                                                }
                                                 @{ var _editHint = GetEditLinkUrlHint(link); }
                                                 @if (_editHint != null)
                                                 {
@@ -311,12 +346,12 @@
                                                 }
                                             </div>
                                             <div class="form-group">
-                                                <label>Description</label>
-                                                <input type="text" @bind="link.Description" placeholder="A short description (optional)" class="form-control" />
+                                                <label for="link-description-@link.Id">Description</label>
+                                                <input id="link-description-@link.Id" type="text" @bind="link.Description" placeholder="A short description (optional)" class="form-control" />
                                             </div>
                                             <div class="form-group">
-                                                <label>Category</label>
-                                                <select @bind="link.Category" class="form-control">
+                                                <label for="link-category-@link.Id">Category</label>
+                                                <select id="link-category-@link.Id" @bind="link.Category" class="form-control">
                                                     <option value="">— None —</option>
                                                     @foreach (var cat in _availableCategories)
                                                     {
@@ -327,7 +362,7 @@
                                                 @if (link.Category == "__custom__")
                                                 {
                                                     <input type="text" @bind="link.CustomCategory"
-                                                           placeholder="Enter custom category" class="form-control admin-mt-sm" />
+                                                           placeholder="Enter custom category" class="form-control admin-mt-sm" aria-label="Custom category" />
                                                 }
                                             </div>
                                             <div class="pe-link-edit-actions">
@@ -356,7 +391,7 @@
                     {
                         <div class="pe-link-card pe-link-editing pe-link-new">
                             <div class="pe-link-row">
-                                <div class="pe-link-icon-btn" @onclick="ToggleNewLinkIconGrid" title="Choose icon">
+                                <button type="button" class="pe-link-icon-btn" @onclick="ToggleNewLinkIconGrid" aria-label="Choose icon for new link" aria-expanded="@(_newLinkIconGridOpen ? "true" : "false")">
                                     @if (!string.IsNullOrWhiteSpace(ResolveNewLinkIcon()))
                                     {
                                         <img src="@ResolveNewLinkIcon()" alt="" />
@@ -368,51 +403,54 @@
                                             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
                                         </svg>
                                     }
-                                </div>
+                                </button>
                                 <div class="pe-link-name" style="flex:1">
-                                    <input type="text" @bind="_newLinkName" class="pe-link-name-input" placeholder="Link name" />
+                                    <input type="text" @bind="_newLinkName" class="pe-link-name-input" placeholder="Link name" aria-label="New link name" />
                                 </div>
                                 <label class="pe-toggle" title="Hidden">
-                                    <input type="checkbox" @bind="_newLinkHidden" />
-                                    <span class="pe-toggle-badge pe-toggle-hidden @(_newLinkHidden ? "pe-toggle-on" : "")">HIDDEN</span>
+                                    <input type="checkbox" @bind="_newLinkHidden" aria-label="Hide new link from profile" />
+                                    <span class="pe-toggle-badge pe-toggle-hidden @(_newLinkHidden ? "pe-toggle-on" : "")">@(_newLinkHidden ? "Hidden" : "Visible")</span>
                                 </label>
                             </div>
+                            <small>For RSS or Atom, select the RSS icon and enter the direct public HTTPS feed URL. After saving, enable AutoBoost.</small>
 
                             @if (_newLinkIconGridOpen)
                             {
                                 <div class="pe-icon-grid">
-                                    <div class="pe-icon-grid-item @(string.IsNullOrEmpty(_selectedIconKey) ? "pe-icon-selected" : "")"
+                                    <button type="button" class="pe-icon-grid-item @(string.IsNullOrEmpty(_selectedIconKey) ? "pe-icon-selected" : "")"
+                                         aria-pressed="@(string.IsNullOrEmpty(_selectedIconKey) ? "true" : "false")"
                                          @onclick="() => SelectIcon(null)">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
                                             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
                                             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
                                         </svg>
                                         <small>None</small>
-                                    </div>
+                                    </button>
                                     @foreach (var icon in _platformIcons)
                                     {
-                                        <div class="pe-icon-grid-item @(_selectedIconKey == icon.Key ? "pe-icon-selected" : "")"
+                                        <button type="button" class="pe-icon-grid-item @(_selectedIconKey == icon.Key ? "pe-icon-selected" : "")"
+                                             aria-pressed="@(_selectedIconKey == icon.Key ? "true" : "false")"
                                              @onclick="() => SelectIcon(icon.Key)">
                                             <img src="/assets/icons/@(icon.Key).svg" alt="" />
                                             <small>@icon.Value.Name</small>
-                                        </div>
+                                        </button>
                                     }
-                                    <div class="pe-icon-grid-item @(_selectedIconKey == "__favicon__" ? "pe-icon-selected" : "")"
+                                    <button type="button" class="pe-icon-grid-item @(_selectedIconKey == "__favicon__" ? "pe-icon-selected" : "")"
                                          @onclick="FetchFaviconForNewLink"
                                          title="Fetch favicon from link URL">
                                         <span style="font-size:1.4rem">📎</span>
                                         <small>Favicon</small>
-                                    </div>
-                                    <div class="pe-icon-grid-item @(_selectedIconKey == "__custom__" ? "pe-icon-selected" : "")"
+                                    </button>
+                                    <button type="button" class="pe-icon-grid-item @(_selectedIconKey == "__custom__" ? "pe-icon-selected" : "")"
                                          @onclick='() => SelectIcon("__custom__")'>
                                         <span style="font-size:1.4rem">🌐</span>
                                         <small>Custom</small>
-                                    </div>
+                                    </button>
                                     @if (_selectedIconKey == "__custom__" || _selectedIconKey == "__favicon__")
                                     {
                                         <div class="pe-icon-grid-custom">
                                             <input type="text" @bind="_customIconUrl"
-                                                   placeholder="https://example.com/icon.svg" class="form-control" />
+                                                   placeholder="https://example.com/icon.svg" class="form-control" aria-label="New link custom icon URL" />
                                         </div>
                                     }
                                 </div>
@@ -420,8 +458,8 @@
 
                             <div class="pe-link-edit-fields">
                                 <div class="form-group">
-                                    <label>URL</label>
-                                    <input type="text" @bind="_newLinkUrl" placeholder="https://example.com" class="form-control" />
+                                    <label for="new-link-url">URL</label>
+                                    <input id="new-link-url" type="text" @bind="_newLinkUrl" placeholder="https://example.com" class="form-control" />
                                     @{ var _newLinkHint = GetNewLinkUrlHint(); }
                                     @if (_newLinkHint != null)
                                     {
@@ -431,12 +469,12 @@
                                     }
                                 </div>
                                 <div class="form-group">
-                                    <label>Description (optional)</label>
-                                    <input type="text" @bind="_newLinkDescription" placeholder="A short description" class="form-control" />
+                                    <label for="new-link-description">Description (optional)</label>
+                                    <input id="new-link-description" type="text" @bind="_newLinkDescription" placeholder="A short description" class="form-control" />
                                 </div>
                                 <div class="form-group">
-                                    <label>Category</label>
-                                    <select @bind="_newLinkCategory" class="form-control">
+                                    <label for="new-link-category">Category</label>
+                                    <select id="new-link-category" @bind="_newLinkCategory" class="form-control">
                                         <option value="">— None —</option>
                                         @foreach (var cat in _availableCategories)
                                         {
@@ -447,7 +485,7 @@
                                     @if (_newLinkCategory == "__custom__")
                                     {
                                         <input type="text" @bind="_customCategory"
-                                               placeholder="Enter custom category" class="form-control admin-mt-sm" />
+                                               placeholder="Enter custom category" class="form-control admin-mt-sm" aria-label="New link custom category" />
                                     }
                                 </div>
                                 <div class="pe-link-edit-actions">
@@ -472,12 +510,13 @@
 
                 <!-- Footer: Save -->
                 <div class="pe-save-bar">
-                    <div class="pe-toolbar-actions" style="margin-left:auto">
+                    <p class="muted">Name, bio, and photo changes are published when you save.</p>
+                    <div class="pe-toolbar-actions">
                         <a href="/@_currentUserSlug" target="_blank" rel="noopener" class="button button-ghost button-small" aria-label="Preview your public profile (opens in a new tab)">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             Preview
                         </a>
-                        <button class="button button-primary" @onclick="SaveProfile" disabled="@_isProcessing" aria-busy="@_isProcessing">
+                        <button class="button button-primary" @onclick="SaveProfile" disabled="@_isProcessing" aria-busy="@(_isProcessing ? "true" : "false")">
                             @if (_isProcessing)
                             {
                                 <span>Saving…</span>
@@ -498,6 +537,35 @@
                     </div>
                 }
                     </article>
+                    <aside class="profile-aside" aria-label="Profile guide">
+                        <article class="profile-address-card">
+                            <span class="admin-eyebrow">Made to be shared</span>
+                            <h2>Your own little<br />corner of the web.</h2>
+                            <p>One address. All of you.</p>
+                            <a class="profile-address" href="/@_currentUserSlug" target="_blank" rel="noopener">@_currentDomain/<strong>@_currentUserSlug</strong> <span aria-hidden="true">&#8599;</span></a>
+                            @if (_integrationRef != null)
+                            {
+                                <button class="button button-ghost button-small" @onclick="CopyProfileUrl">Copy profile URL</button>
+                                @if (_copied)
+                                {
+                                    <p class="muted" role="status">Copied!</p>
+                                }
+                            }
+                            <p class="muted">Your profile is public. Share it wherever people find you.</p>
+                        </article>
+                        <article class="card profile-guide">
+                            <p class="admin-eyebrow">A strong first impression</p>
+                            <h2>Make yourself at home</h2>
+                            <ul class="profile-checklist">
+                                <li><span class="@(!string.IsNullOrWhiteSpace(_profileAvatarUrl) ? "check-complete" : "")" aria-hidden="true">@(!string.IsNullOrWhiteSpace(_profileAvatarUrl) ? "✓" : "○")</span> Add a profile photo</li>
+                                <li><span class="@(!string.IsNullOrWhiteSpace(_profileDisplayName) ? "check-complete" : "")" aria-hidden="true">@(!string.IsNullOrWhiteSpace(_profileDisplayName) ? "✓" : "○")</span> Introduce yourself</li>
+                                <li><span class="@(!string.IsNullOrWhiteSpace(_profileBio) ? "check-complete" : "")" aria-hidden="true">@(!string.IsNullOrWhiteSpace(_profileBio) ? "✓" : "○")</span> Tell your story</li>
+                                <li><span class="@(_editableLinks?.Count > 0 ? "check-complete" : "")" aria-hidden="true">@(_editableLinks?.Count > 0 ? "✓" : "○")</span> Add your first link</li>
+                            </ul>
+                            <p class="muted">Based on your current editor. Save your profile to publish your changes.</p>
+                        </article>
+                        <div class="profile-tip"><span aria-hidden="true">&#10023;</span><p><strong>Connected by design.</strong><br />Add a Fediverse account and enable AutoBoost on its link to bring your latest posts along.</p></div>
+                    </aside>
                 </div>
             }
 
@@ -512,7 +580,7 @@
 
                     @if (_followerCount == 0)
                     {
-                        <p class="text-muted">No followers yet.</p>
+                        <div class="admin-empty-state"><strong>Your community starts with a connection.</strong><p>Share your public profile so people on the Fediverse can follow you.</p><a class="button button-ghost button-small" href="/@_currentUserSlug" target="_blank" rel="noopener">View public profile &#8599;</a></div>
                     }
                     else
                     {
@@ -541,9 +609,9 @@
                                 }
                             </tbody>
                         </table>
-                        @if (_followerCount > 10)
+                        @if (_followerCount > 50)
                         {
-                            <p class="text-muted" style="margin-top:0.5rem;">Showing newest 10 of @_followerCount followers.</p>
+                            <p class="muted">Showing newest 50 of @_followerCount followers.</p>
                         }
                     }
                         </article>
@@ -692,7 +760,7 @@
                         }
 
                         <div style="display:flex;gap:0.5rem;align-items:center">
-                            <input type="text" @bind="_importBadgeUrl" @bind:after="OnImportBadgeUrlChanged" placeholder="https://badgefed.org/view/grant/..." class="form-control" style="flex:1" />
+                            <input type="text" @bind="_importBadgeUrl" @bind:after="OnImportBadgeUrlChanged" placeholder="https://badgefed.org/view/grant/..." class="form-control" style="flex:1" aria-label="BadgeFed grant URL" />
                             <button class="button button-primary" @onclick="ImportBadge" disabled="@(_isImportingBadge || string.IsNullOrWhiteSpace(_importBadgeUrl))">
                                 @(_isImportingBadge ? "Importing..." : "Import")
                             </button>
@@ -794,9 +862,10 @@
                         <p style="font-size:0.95rem;font-weight:600;margin:0 0 0.4rem">Want to show your latest posts and activity?</p>
                         <p class="muted" style="font-size:0.85rem;margin:0 0 0.6rem;line-height:1.5">
                             Add a fediverse account — such as <strong>Mastodon</strong>, <strong>Pixelfed</strong>, or <strong>Misskey</strong> — as a link with <em>AutoBoost</em> enabled.<br />
+                            For RSS or Atom, add the direct public HTTPS feed URL, select the RSS icon, then enable AutoBoost. Recent items become posts from your profile; replies are not monitored.<br />
                             Your recent posts will then appear here and on your public profile automatically.
                         </p>
-                        <p class="muted" style="font-size:0.8rem;margin:0">Head to the <strong>Links</strong> section above to add one.</p>
+                        <button class="button button-primary button-small" @onclick='() => SetAdminTab("profile")'>Manage your links</button>
                         <p class="muted" style="font-size:0.8rem;margin:0.5rem 0 0">Unsure where to start? <a href="@_joinMastodonUrl" target="_blank" rel="noopener">Join Mastodon ↗</a></p>
                     </div>
                 }
@@ -842,8 +911,12 @@
                 <div class="dashboard-panel">
                     <!-- Settings -->
                     <article class="card admin-card-spaced">
-                <h2>Settings</h2>
+                <h2>Profile preferences</h2>
                 <p class="muted">Configure how your profile behaves.</p>
+                @if (!string.IsNullOrEmpty(_profileMessage))
+                {
+                    <div role="status" class="alert @(_profileIsError ? "alert-error" : "alert-success")">@_profileMessage</div>
+                }
 
                 <div style="margin-top:0.75rem;display:flex;flex-direction:column;gap:1rem">
                     @if (_isRootUser)
@@ -871,7 +944,7 @@
                     <!-- Skip Replies -->
                     <div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.75rem;border:1px solid var(--border, #e0e0e0);border-radius:8px;background:var(--bg-subtle, #f8f9fa)">
                         <label class="pe-toggle" style="flex-shrink:0;margin-top:0.1rem;cursor:pointer" title="@(_profileSkipReplies ? "Only boosting main posts" : "Boosting all posts including replies")">
-                            <input type="checkbox" checked="@_profileSkipReplies" @onchange="OnSkipRepliesChanged" />
+                            <input type="checkbox" checked="@_profileSkipReplies" @onchange="OnSkipRepliesChanged" aria-label="Skip replies when boosting" />
                             <span class="pe-toggle-badge @(_profileSkipReplies ? "pe-toggle-on" : "")">@(_profileSkipReplies ? "ON" : "OFF")</span>
                         </label>
                         <div>
@@ -883,7 +956,7 @@
                     <!-- Show Recent Posts -->
                     <div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.75rem;border:1px solid var(--border, #e0e0e0);border-radius:8px;background:var(--bg-subtle, #f8f9fa)">
                         <label class="pe-toggle" style="flex-shrink:0;margin-top:0.1rem;cursor:pointer" title="@(_profileShowRecentPosts ? "Recent posts visible on public profile" : "Recent posts hidden from public profile")">
-                            <input type="checkbox" checked="@_profileShowRecentPosts" @onchange="OnShowRecentPostsChanged" />
+                            <input type="checkbox" checked="@_profileShowRecentPosts" @onchange="OnShowRecentPostsChanged" aria-label="Show recent posts on public profile" />
                             <span class="pe-toggle-badge @(_profileShowRecentPosts ? "pe-toggle-on" : "")">@(_profileShowRecentPosts ? "ON" : "OFF")</span>
                         </label>
                         <div>
@@ -900,8 +973,9 @@
             {
                 <div class="dashboard-panel">
                     <!-- Danger Zone -->
-                    <article class="card admin-card-spaced" style="border:2px solid #dc3545;">
-                <h2 style="color:#dc3545;">⚠️ Danger Zone</h2>
+                    <article class="card admin-card-spaced danger-card">
+                <p class="admin-eyebrow">Account management</p>
+                <h2>Delete your account</h2>
                 <p class="muted">Permanently delete your account and all associated data. This action cannot be undone.</p>
 
                 @if (!string.IsNullOrEmpty(_deleteAccountMessage))
@@ -924,7 +998,8 @@
                         Type your username <strong>@_currentUserSlug</strong> below to confirm.
                     </div>
                     <div class="form-group">
-                        <input type="text" @bind="_deleteAccountConfirmText" placeholder="Type your username to confirm" class="form-control" />
+                        <label for="delete-account-username">Confirm your username</label>
+                        <input id="delete-account-username" type="text" @bind="_deleteAccountConfirmText" placeholder="Type your username to confirm" class="form-control" />
                     </div>
                     <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
                         <button class="button button-danger" 
@@ -940,6 +1015,7 @@
                     </article>
                 </div>
             }
+            </div>
         </div>
     }
 </section>
@@ -967,6 +1043,7 @@
     // Profile editing fields
     private string? _profileDisplayName;
     private string? _profileBio;
+    private string _profileTags = "";
     private string? _profileAvatarUrl;
     private string? _profileTheme;
     private string? _profileMessage;
@@ -1127,6 +1204,9 @@
     private async Task<(string PublicUrl, bool IsActivityPub, string? ActorUri)> ResolveActivityPubLinkAsync(string rawUrl)
     {
         var publicUrl = rawUrl.Trim();
+        if (GitHubActivityService.TryGetUsername(publicUrl, out _))
+            return (publicUrl, false, null);
+
         string? actorUri = null;
 
         if (IsWebfingerHandle(publicUrl))
@@ -1416,6 +1496,7 @@
         try
         {
             var settings = await _currentUserDb.GetSettingsAsync();
+            _profileTags = string.Join(" ", (await _currentUserDb.GetProfileTagsAsync()).Select(tag => "#" + tag));
             var allowedThemeFiles = await DomainDb.GetAllowedUiThemesAsync();
             _availableThemes = Themes.GetAvailableOptions(allowedThemeFiles);
             _allowedThemeSelection = Themes.All.ToDictionary(
@@ -1437,9 +1518,11 @@
                 _profileTheme = Themes.ResolveForSelection(Themes.DefaultFile, allowedThemeFiles);
             }
         }
-        catch
+        catch (Exception ex)
         {
             _profileTheme = Themes.DefaultFile;
+            _profileMessage = $"Error loading profile settings: {ex.Message}";
+            _profileIsError = true;
         }
     }
 
@@ -1550,8 +1633,10 @@
                 actorUsername: _profileDisplayName,
                 actorBio: _profileBio,
                 actorAvatarUrl: _profileAvatarUrl,
-                uiTheme: _profileTheme
+                uiTheme: _profileTheme,
+                profileTags: _profileTags
             );
+            _profileTags = string.Join(" ", (await _currentUserDb.GetProfileTagsAsync()).Select(tag => "#" + tag));
             await RegenerateStaticProfileAsync();
             _profileMessage = "Profile saved successfully!";
         }
@@ -1724,7 +1809,9 @@
 
         try
         {
-            var (resolvedPublicUrl, isActivityPub, actorUri) = await ResolveActivityPubLinkAsync(link.Url);
+            var (resolvedPublicUrl, isActivityPub, actorUri) = GitHubActivityService.IsFeed(link.Icon)
+                ? (link.Url.Trim(), false, (string?)null)
+                : await ResolveActivityPubLinkAsync(link.Url);
             link.Url = resolvedPublicUrl;
             link.IsActivityPub = isActivityPub;
             link.ActorAPUri = actorUri;
@@ -1734,6 +1821,14 @@
                 : link.Category;
 
             var storedLink = (await _currentUserDb.GetLinksAsync()).FirstOrDefault(existing => existing.Id == link.Id);
+            if (storedLink is { AutoBoost: true } &&
+                (GitHubActivityService.IsFeed(storedLink.Icon) != GitHubActivityService.IsFeed(link.Icon) ||
+                 (GitHubActivityService.IsFeed(storedLink.Icon) && storedLink.Url != link.Url)))
+            {
+                _linkMessage = "Disable AutoBoost before changing the feed URL or its RSS icon.";
+                _linkIsError = true;
+                return;
+            }
             if (storedLink is { AutoBoost: true } &&
                 !GitHubActivityService.TryGetUsername(storedLink.Url, out _) &&
                 GitHubActivityService.TryGetUsername(link.Url, out _))
@@ -1916,8 +2011,25 @@
 
         var newValue = !link.AutoBoost;
 
-        var isGitHub = GitHubActivityService.TryGetUsername(link.Url, out _);
-        if (newValue && !isGitHub)
+        var isFeed = GitHubActivityService.IsFeed(link.Icon);
+        var isGitHub = !isFeed && GitHubActivityService.TryGetUsername(link.Url, out _);
+        if (newValue && isFeed)
+        {
+            try
+            {
+                var (_, privateKey) = await _currentUserDb.GetActorKeysAsync();
+                if (string.IsNullOrEmpty(privateKey))
+                    throw new InvalidOperationException("The profile has no ActivityPub private key.");
+                await FeedActivityService.ValidateFeedAsync(link.Url, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Xml.XmlException or TaskCanceledException)
+            {
+                _linkMessage = $"Cannot enable feed AutoBoost: {ex.Message}";
+                _linkIsError = true;
+                return;
+            }
+        }
+        else if (newValue && !isGitHub)
         {
             // Turning ON → follow the actor
             try
@@ -1969,7 +2081,7 @@
                 return;
             }
         }
-        else if (!newValue && !isGitHub)
+        else if (!newValue && !isGitHub && !isFeed)
         {
             // Turning OFF → unfollow the actor
             try
@@ -2023,7 +2135,9 @@
 
             saved = true;
             await RegenerateStaticProfileAsync();
-            _linkMessage = isGitHub
+            _linkMessage = isFeed
+                ? (newValue ? "Feed publishing enabled. Recent posts may be shared; replies are not monitored." : "Feed publishing disabled.")
+                : isGitHub
                 ? (newValue ? "GitHub activity publishing enabled." : "GitHub activity publishing disabled.")
                 : (newValue ? "AutoBoost enabled – follow request sent." : "AutoBoost disabled – unfollowed.");
         }
@@ -2241,59 +2355,9 @@
                 ? _customCategory?.Trim()
                 : _newLinkCategory;
 
-<<<<<<< Updated upstream
-            var (resolvedPublicUrl, isActivityPub, actorAPUri) = await ResolveActivityPubLinkAsync(_newLinkUrl.Trim());
-=======
-            // Probe the URL for ActivityPub actor
-            bool isActivityPub = false;
-            string? actorAPUri = null;
-            try
-            {
-                var (pubKey, privKey) = await _currentUserDb.GetActorKeysAsync();
-                if (!string.IsNullOrEmpty(privKey) && !GitHubActivityService.TryGetUsername(_newLinkUrl, out _))
-                {
-                    var domain = DomainDb.GetDomain() ?? "localhost";
-                    var httpContext = HttpContextAccessor.HttpContext;
-                    var scheme = httpContext?.Request.Scheme ?? "https";
-                    var fullDomain = httpContext?.Request.Host.ToString() ?? domain;
-                    var actorId = $"{scheme}://{fullDomain}/{_currentUserSlug}";
-                    var keyId = $"{actorId}#main-key";
-
-                    var actorHelper = new FediProfile.Core.ActorHelper(privKey, keyId, Logger);
-                    var remoteActor = await actorHelper.FetchActorInformationAsync(_newLinkUrl.Trim());
-
-                    if (remoteActor?.Inbox != null)
-                    {
-                        isActivityPub = true;
-                        actorAPUri = remoteActor.Id;
-/*
-I don't know if this is the best UX
-                        // Auto-populate name and description from actor if not already provided
-                        if (string.IsNullOrWhiteSpace(_newLinkDescription))
-                        {
-                            var rawDesc = remoteActor.Summary ?? remoteActor.Name;
-                            if (!string.IsNullOrEmpty(rawDesc))
-                            {
-                                // Strip HTML tags and decode entities
-                                rawDesc = System.Text.RegularExpressions.Regex.Replace(rawDesc, "<[^>]+>", "");
-                                rawDesc = System.Net.WebUtility.HtmlDecode(rawDesc).Trim();
-                            }
-                            _newLinkDescription = rawDesc;
-                        }
-
-                        if (string.IsNullOrWhiteSpace(_newLinkName) || _newLinkName.Trim() == _newLinkUrl.Trim())
-                        {
-                            _newLinkName = remoteActor.Name ?? remoteActor.PreferredUsername ?? _newLinkName;
-                        }*/
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.LogInformation("ActivityPub probe failed for {Url}: {Message}", _newLinkUrl, ex.Message);
-                // Not an AP actor — that's fine, continue adding as a normal link
-            }
->>>>>>> Stashed changes
+            var (resolvedPublicUrl, isActivityPub, actorAPUri) = GitHubActivityService.IsFeed(effectiveIcon)
+                ? (_newLinkUrl.Trim(), false, (string?)null)
+                : await ResolveActivityPubLinkAsync(_newLinkUrl.Trim());
 
             await _currentUserDb.UpsertLinkAsync(
                 _newLinkName!.Trim(), 
@@ -2307,7 +2371,9 @@ I don't know if this is the best UX
                 actorAPUri: actorAPUri
             );
 
-            _linkMessage = isActivityPub 
+            _linkMessage = GitHubActivityService.IsFeed(effectiveIcon)
+                ? "Feed link added. Enable AutoBoost to publish recent items."
+                : isActivityPub
                 ? "Link added! ActivityPub actor detected — you can enable AutoBoost."
                 : "Link added!";
             _addingNewLink = false;
